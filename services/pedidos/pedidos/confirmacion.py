@@ -4,11 +4,15 @@ La vista de registro solo llama a ConfirmacionPedido.confirmar(). Esta clase coo
 pasos que la vista no debe conocer: validar, revisar la Idempotency-Key, consultar el
 catálogo, calcular el costo y guardar.
 """
+import datetime
 import hashlib
 import json
+import math
 from decimal import ROUND_HALF_UP, Decimal
 
-from .cliente_catalogo import CatalogoNoDisponible, ClienteCatalogo
+from django.utils import timezone
+
+from .cliente_catalogo import CatalogoNoDisponible, ClienteCatalogo, PaqueteRechazado
 from .errores import ErrorApi, datos_invalidos
 from .repositorio import ClaveYaRegistrada, PedidoRepositorio
 from .validacion import leer_json, validar_idempotency_key, validar_pedido
@@ -60,6 +64,9 @@ class ConfirmacionPedido:
             return self._repetido(existente, huella_cuerpo)
 
         medio, tipo = self._consultar_catalogo(datos)
+        if "productos" in datos:
+            datos = self._completar_con_paquete(datos, tipo)
+        self._revisar_capacidad(medio, datos)
         costo = calcular_costo(medio, tipo, datos["distancia_km"], datos["seguro"])
 
         try:
@@ -92,7 +99,46 @@ class ConfirmacionPedido:
             raise datos_invalidos(f"No existe el medio {datos['medio']}")
         if tipo is None:
             raise datos_invalidos(f"No existe el tipo de servicio {datos['tipo_servicio']}")
+        return medio, tipo
 
+    def _completar_con_paquete(self, datos, tipo):
+        """Pedido de productos: catalogo calcula peso, medidas y distancia."""
+        try:
+            paquete = self.catalogo.armar_paquete(datos["productos"], datos["ubicacion"])
+        except CatalogoNoDisponible:
+            raise ErrorApi(
+                "servicio_no_disponible", "El servicio catalogo no respondió", 503
+            )
+        except PaqueteRechazado as error:
+            if error.codigo == "sin_existencias":
+                raise ErrorApi("sin_existencias", error.detalle, 409)
+            raise datos_invalidos(error.detalle)
+
+        destino = paquete["destino"]
+        lugar = f"{destino['nombre']}, {destino['estado']}"
+        fecha_limite = datos["fecha_limite"]
+        if fecha_limite is None:
+            dias = max(1, math.ceil(tipo.get("tiempo_max_horas", 72) / 24))
+            fecha_limite = timezone.localdate() + datetime.timedelta(days=dias)
+        return {
+            **datos,
+            "origen": f"{paquete['origen']['nombre']}, {paquete['origen']['direccion']}",
+            # El modelo guarda hasta 200 caracteres.
+            "destino": (f"{datos['direccion']}, {lugar}" if datos["direccion"] else lugar)[:200],
+            "distancia_km": float(paquete["distancia_km"]),
+            "peso_kg": float(paquete["peso_kg"]),
+            "dimensiones_cm": paquete["dimensiones_cm"],
+            "fecha_limite": fecha_limite,
+            "productos_detalle": [
+                {campo: linea[campo]
+                 for campo in ("sku", "nombre", "cantidad", "precio_unitario", "importe")}
+                for linea in paquete["productos"]
+            ],
+            "subtotal_productos": Decimal(str(paquete["subtotal_productos"])),
+        }
+
+    @staticmethod
+    def _revisar_capacidad(medio, datos):
         if datos["peso_kg"] > medio["peso_max_kg"]:
             raise ErrorApi(
                 "medio_no_apto",
@@ -105,4 +151,3 @@ class ConfirmacionPedido:
                 f"{medio['clave']} recorre máximo {medio['distancia_max_km']} km",
                 400,
             )
-        return medio, tipo

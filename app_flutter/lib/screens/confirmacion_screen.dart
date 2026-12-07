@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../models/pedido.dart';
 import '../services/api_client.dart';
-import 'catalogo_screen.dart' show formatearNumero, iconoMedio;
+import '../utils/formato.dart';
 import 'rastreo_screen.dart';
 
 /// Pedido registrado: muestra el folio para que el cliente lo guarde.
@@ -17,7 +17,7 @@ class ConfirmacionScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Envío registrado')),
+      appBar: AppBar(title: const Text('Pedido registrado')),
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
@@ -37,7 +37,7 @@ class ConfirmacionScreen extends StatelessWidget {
                 await Clipboard.setData(ClipboardData(text: pedido.folio));
                 if (!context.mounted) return;
                 ScaffoldMessenger.of(context)
-                    .showSnackBar(const SnackBar(content: Text('Folio copiado')));
+                    .showSnackBar(const SnackBar(content: Text('Folio copiado'), duration: duracionAviso));
               },
               icon: const Icon(Icons.copy),
               label: const Text('Copiar folio'),
@@ -45,18 +45,40 @@ class ConfirmacionScreen extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'Guárdalo para rastrear tu envío.',
+            'Guárdalo para rastrear tu pedido.',
             textAlign: TextAlign.center,
             style: tema.textTheme.bodySmall,
           ),
           const SizedBox(height: 16),
+          if (pedido.productos.isNotEmpty)
+            Card(
+              child: Column(
+                children: [
+                  const ListTile(
+                    leading: Icon(Icons.shopping_bag_outlined),
+                    title: Text('Productos'),
+                  ),
+                  for (final producto in pedido.productos)
+                    ListTile(
+                      dense: true,
+                      title: Text('${producto.cantidad} × ${producto.nombre}'),
+                      trailing: Text(formatearPrecio(producto.importe)),
+                    ),
+                ],
+              ),
+            ),
           Card(
             child: Column(
               children: [
                 ListTile(
                   leading: Icon(iconoMedio(pedido.medio)),
                   title: const Text('Medio'),
-                  trailing: Text(pedido.medio),
+                  trailing: Text(nombreMedio(pedido.medio)),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.place_outlined),
+                  title: const Text('Destino'),
+                  subtitle: Text(pedido.destino),
                 ),
                 ListTile(
                   leading: const Icon(Icons.speed),
@@ -76,11 +98,23 @@ class ConfirmacionScreen extends StatelessWidget {
                   title: const Text('Fecha límite'),
                   trailing: Text(formatearFecha(pedido.fechaLimite)),
                 ),
+                if (pedido.productos.isNotEmpty)
+                  ListTile(
+                    leading: const Icon(Icons.shopping_cart_outlined),
+                    title: const Text('Productos'),
+                    trailing: Text(formatearPrecio(pedido.subtotalProductos)),
+                  ),
+                ListTile(
+                  leading: const Icon(Icons.local_shipping_outlined),
+                  title: const Text('Envío'),
+                  trailing: Text(formatearPrecio(pedido.costo)),
+                ),
                 ListTile(
                   leading: const Icon(Icons.payments),
-                  title: const Text('Costo'),
+                  title: const Text('Total'),
                   trailing: Text(
-                    '\$${pedido.costo.toStringAsFixed(2)} ${pedido.moneda}',
+                    '${formatearPrecio(pedido.total)} ${pedido.moneda}',
+                    key: const Key('total_pedido'),
                     style: tema.textTheme.titleMedium,
                   ),
                 ),
@@ -100,8 +134,8 @@ class ConfirmacionScreen extends StatelessWidget {
           const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: () => Navigator.of(context).pop(),
-            icon: const Icon(Icons.add),
-            label: const Text('Nuevo envío'),
+            icon: const Icon(Icons.storefront),
+            label: const Text('Seguir comprando'),
           ),
         ],
       ),

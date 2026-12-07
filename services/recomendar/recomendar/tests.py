@@ -87,7 +87,8 @@ class ModeloAciertaTests(ConModeloDePrueba):
     def test_respuesta_trae_todos_los_campos_del_contrato(self):
         datos = self.post(cuerpo(peso=1, distancia=5, urgente=True, largo=20)).json()
         self.assertEqual(set(datos), {"medio_modelo", "confianza", "medio_final",
-                                      "corregido_por_reglas", "motivo", "alternativas"})
+                                      "confianza_final", "corregido_por_reglas", "motivo",
+                                      "alternativas", "ranking", "pasos"})
 
     def test_el_modelo_no_se_vuelve_a_leer_en_la_peticion(self):
         with mock.patch("recomendar.modelo.joblib.load") as carga:
@@ -116,6 +117,40 @@ class ReglaCorrigeAlModeloTests(ConModeloDePrueba):
             {"medio": "bicicleta", "confianza": 0.08},
             {"medio": "camioneta", "confianza": 0.05},
         ])
+
+    def test_ranking_marca_descartados_y_elegido(self):
+        datos = self.post(cuerpo(peso=3.5, distancia=6.0, urgente=False)).json()
+
+        ranking = datos["ranking"]
+        self.assertEqual([r["medio"] for r in ranking],
+                         ["dron", "motocicleta", "bicicleta", "camioneta"])
+        self.assertEqual([r["posicion"] for r in ranking], [1, 2, 3, 4])
+        dron, moto, bici, camioneta = ranking
+        self.assertIs(dron["apto"], False)
+        self.assertEqual(dron["descartado_por"]["codigo"], "R1")
+        self.assertIn("2 kg", dron["descartado_por"]["motivo"])
+        self.assertIs(moto["apto"], True)
+        self.assertIs(moto["elegido"], True)
+        self.assertIsNone(moto["descartado_por"])
+        self.assertEqual([r["elegido"] for r in ranking], [False, True, False, False])
+        self.assertEqual([e["codigo"] for e in bici["reglas"]], ["R1", "R2", "R3", "R4"])
+        self.assertTrue(all(e["cumple"] for e in camioneta["reglas"]))
+        self.assertEqual(datos["confianza_final"], 0.25)
+
+    def test_pasos_explican_la_decision(self):
+        datos = self.post(cuerpo(peso=3.5, distancia=6.0, urgente=False)).json()
+
+        pasos = datos["pasos"]
+        self.assertEqual([p["numero"] for p in pasos], list(range(1, len(pasos) + 1)))
+        self.assertEqual(pasos[0]["tipo"], "entrada")
+        self.assertIn("3.5 kg", pasos[0]["detalle"])
+        self.assertEqual(pasos[1]["tipo"], "modelo")
+        self.assertIn("dron 62.0 %", pasos[1]["detalle"])
+        evaluaciones = [p for p in pasos if p["tipo"] == "evaluacion"]
+        self.assertEqual(len(evaluaciones), 4)
+        self.assertIn("Descartado por R1", evaluaciones[0]["detalle"])
+        self.assertEqual(pasos[-1]["tipo"], "decision")
+        self.assertIn("motocicleta", pasos[-1]["detalle"])
 
     def test_regla_de_tamano_corrige_al_modelo(self):
         # 1 kg y 3 km, pero 45 cm de lado: R3 descarta el dron.
@@ -221,6 +256,17 @@ class RutasTests(SimpleTestCase):
         respuesta = self.client.get("/api/recomendar/no-existe/")
         self.assertEqual(respuesta.status_code, 404)
         self.assertEqual(respuesta.json()["error"], "ruta_no_encontrada")
+
+
+class ReglasEvaluarTests(SimpleTestCase):
+    def test_evaluar_explica_tambien_cuando_cumple(self):
+        envio = Envio(1.0, 2.0, False, 20.0, 10.0, 10.0)
+        cumple, detalle = ReglaPesoMaximo().evaluar(envio, "dron")
+        self.assertIs(cumple, True)
+        self.assertIn("1 kg", detalle)
+        cumple, detalle = ReglaUrgencia().evaluar(envio, "dron")
+        self.assertIs(cumple, True)
+        self.assertIn("bicicleta", detalle)
 
 
 class ReglasTests(SimpleTestCase):

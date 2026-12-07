@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/pedido.dart';
 import '../services/api_client.dart';
 import '../services/aviso_error.dart';
-import 'catalogo_screen.dart' show iconoMedio;
+import '../utils/formato.dart';
 
 /// Consulta un pedido por folio y muestra en qué paso va.
 class RastreoScreen extends StatefulWidget {

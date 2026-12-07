@@ -12,7 +12,7 @@ from unittest import mock
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
-from .cliente_catalogo import CatalogoNoDisponible, ClienteCatalogo
+from .cliente_catalogo import CatalogoNoDisponible, ClienteCatalogo, PaqueteRechazado
 from .confirmacion import calcular_costo
 from .models import Pedido
 from .repositorio import PedidoRepositorio
@@ -33,8 +33,26 @@ MEDIOS = {
     },
 }
 TIPOS = {
-    "estandar": {"clave": "estandar", "multiplicador_costo": 1.0},
-    "express": {"clave": "express", "multiplicador_costo": 1.5},
+    "estandar": {"clave": "estandar", "multiplicador_costo": 1.0, "tiempo_max_horas": 72},
+    "express": {"clave": "express", "multiplicador_costo": 1.5, "tiempo_max_horas": 24},
+}
+
+# Lo que respondería POST /api/catalogo/paquete/ para 2 libros de 0.4 kg hacia Roma Norte.
+PAQUETE = {
+    "productos": [{
+        "sku": "LIB-001", "nombre": "Novela de misterio (pasta blanda)", "cantidad": 2,
+        "precio_unitario": 299.0, "importe": 598.0, "peso_kg": 0.4,
+        "dimensiones_cm": {"largo": 23, "ancho": 15, "alto": 3},
+    }],
+    "piezas": 2,
+    "subtotal_productos": 598.0,
+    "moneda": "MXN",
+    "peso_kg": 0.8,
+    "dimensiones_cm": {"largo": 23, "ancho": 15, "alto": 6.3},
+    "origen": {"nombre": "Almacén central", "direccion": "Centro Histórico, Ciudad de México"},
+    "destino": {"clave": "roma", "nombre": "Roma Norte", "estado": "Ciudad de México",
+                "distancia_km": 4.3},
+    "distancia_km": 4.3,
 }
 
 
@@ -53,6 +71,15 @@ class CatalogoFalso:
         if self.caido:
             raise CatalogoNoDisponible("sin conexión")
         return TIPOS.get(clave)
+
+    def armar_paquete(self, productos, ubicacion):
+        if self.caido:
+            raise CatalogoNoDisponible("sin conexión")
+        if ubicacion != "roma":
+            raise PaqueteRechazado("no_encontrado", f"No existe la ubicación {ubicacion}", 404)
+        if productos[0]["cantidad"] > 5:
+            raise PaqueteRechazado("sin_existencias", "Solo hay 5 piezas", 409)
+        return PAQUETE
 
 
 def cuerpo_valido(**cambios):
@@ -130,7 +157,8 @@ class RegistroTests(BasePedidos):
             {
                 "folio", "estado", "origen", "destino", "distancia_km", "peso_kg",
                 "dimensiones_cm", "urgente", "seguro", "fecha_limite", "medio",
-                "tipo_servicio", "costo", "moneda", "fecha_creacion",
+                "tipo_servicio", "costo", "moneda", "productos", "subtotal_productos", "total",
+                "recomendacion", "fecha_creacion",
             },
         )
         self.assertEqual(Pedido.objects.count(), 1)
@@ -154,6 +182,83 @@ class RegistroTests(BasePedidos):
         fecha = self.registrar().json()["fecha_creacion"]
 
         self.assertRegex(fecha, r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$")
+
+
+def cuerpo_productos(**cambios):
+    datos = {
+        "productos": [{"sku": "lib-001", "cantidad": 2}],
+        "ubicacion": "roma",
+        "direccion": "Calle Orizaba 10",
+        "urgente": False,
+        "seguro": False,
+        "medio": "dron",
+        "tipo_servicio": "estandar",
+        "recomendacion": {"medio_modelo": "dron", "medio_final": "dron", "confianza": 0.8,
+                          "corregido_por_reglas": False, "extra": "se ignora"},
+    }
+    datos.update(cambios)
+    return datos
+
+
+class PedidoConProductosTests(BasePedidos):
+
+    def test_peso_medidas_y_distancia_salen_del_catalogo(self):
+        respuesta = self.registrar(cuerpo_productos())
+
+        self.assertEqual(respuesta.status_code, 201, respuesta.content)
+        datos = respuesta.json()
+        self.assertEqual(datos["peso_kg"], 0.8)
+        self.assertEqual(datos["distancia_km"], 4.3)
+        self.assertEqual(datos["dimensiones_cm"], {"largo": 23, "ancho": 15, "alto": 6.3})
+        self.assertEqual(datos["destino"], "Calle Orizaba 10, Roma Norte, Ciudad de México")
+        self.assertIn("Almacén central", datos["origen"])
+        self.assertEqual(datos["productos"][0]["sku"], "LIB-001")
+        self.assertEqual(datos["subtotal_productos"], 598.0)
+        # (80 + 6 * 4.3) * 1.0 = 105.8
+        self.assertEqual(datos["costo"], 105.8)
+        self.assertEqual(datos["total"], 703.8)
+        self.assertEqual(datos["recomendacion"], {
+            "medio_modelo": "dron", "medio_final": "dron", "confianza": 0.8,
+            "corregido_por_reglas": False,
+        })
+
+    def test_sin_fecha_limite_se_calcula_con_el_tipo_de_servicio(self):
+        datos = self.registrar(cuerpo_productos()).json()
+
+        esperada = timezone.localdate() + datetime.timedelta(days=3)
+        self.assertEqual(datos["fecha_limite"], esperada.isoformat())
+
+    def test_ubicacion_inexistente_responde_400(self):
+        respuesta = self.registrar(cuerpo_productos(ubicacion="marte"))
+
+        self.assertError(respuesta, 400, "datos_invalidos")
+        self.assertEqual(Pedido.objects.count(), 0)
+
+    def test_sin_existencias_responde_409(self):
+        respuesta = self.registrar(
+            cuerpo_productos(productos=[{"sku": "LIB-001", "cantidad": 6}])
+        )
+
+        self.assertError(respuesta, 409, "sin_existencias")
+
+    def test_productos_invalidos_responden_400(self):
+        for productos in ([], [{"sku": "LIB-001"}], [{"sku": "", "cantidad": 1}], "LIB-001"):
+            with self.subTest(productos=productos):
+                respuesta = self.registrar(cuerpo_productos(productos=productos))
+                self.assertError(respuesta, 400, "datos_invalidos")
+
+    def test_medio_sin_capacidad_responde_medio_no_apto(self):
+        with mock.patch.dict(PAQUETE, {"peso_kg": 3.0}):
+            respuesta = self.registrar(cuerpo_productos())
+
+        self.assertError(respuesta, 400, "medio_no_apto")
+
+
+class PedidoConProductosCatalogoCaidoTests(BasePedidos):
+    catalogo_caido = True
+
+    def test_catalogo_caido_responde_503(self):
+        self.assertError(self.registrar(cuerpo_productos()), 503, "servicio_no_disponible")
 
 
 class IdempotenciaTests(BasePedidos):

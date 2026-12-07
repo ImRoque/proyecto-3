@@ -45,3 +45,9 @@ node_modules/
 .DS_Store
 Thumbs.db
 *.swp
+
+# ---------- Modelos de IA (se generan al construir la imagen) ----------
+services/*/modelos/*.joblib
+
+# ---------- Claude Code (configuración local) ----------
+.claude/launch.json

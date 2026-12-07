@@ -57,4 +57,5 @@ def recomendar(request):
         logger.exception("Falló la predicción del modelo")
         raise modelo_no_disponible("El modelo no pudo procesar la solicitud")
 
-    return respuesta_json(decidir(envio, probabilidades))
+    descripcion = getattr(recomendador, "descripcion", "modelo")
+    return respuesta_json(decidir(envio, probabilidades, descripcion_modelo=descripcion))

@@ -112,6 +112,82 @@ Copia este bloque por cada endpoint propuesto.
 | `tiempo_max_horas` | entero | Tiempo máximo de entrega comprometido. |
 | `multiplicador_costo` | número | Factor que se aplica al costo del medio. |
 
+### Productos de la tienda
+
+El catálogo que ve el cliente es de **productos variados** (como una tienda en línea); los
+medios de entrega y tipos de servicio siguen existiendo, pero solo los usan `pedidos`,
+`recomendar` y la pantalla de confirmación para calcular costos. Cada producto ya trae su
+**peso y medidas empacado**, así el cliente no escribe esos datos: solo elige productos y su
+ubicación.
+
+**Producto.** Campos:
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `sku` | texto | Identificador, por ejemplo `ELE-002`. |
+| `nombre`, `descripcion`, `marca` | texto | Datos para mostrar. |
+| `categoria` | objeto | `{"clave", "nombre"}` de la categoría. |
+| `precio` | número | Precio en MXN (`moneda`: `MXN`). |
+| `stock` / `disponible` | entero / booleano | Existencias y si hay al menos una. |
+| `calificacion` / `num_resenas` | número / entero | Promedio de reseñas (0 a 5) y cuántas hay. |
+| `peso_kg` | número | Peso empacado. |
+| `dimensiones_cm` | objeto | `{"largo", "ancho", "alto"}` de la caja del producto. |
+
+#### Listar y filtrar productos
+
+`GET /api/catalogo/productos/` con parámetros opcionales:
+
+| Parámetro | Descripción |
+|---|---|
+| `q` | Texto a buscar en nombre, descripción, marca y categoría (sin mayúsculas ni acentos). |
+| `categoria` | Clave de la categoría (`electronica`, `computo`, `hogar`, `electrodomesticos`, `deportes`, `moda`, `libros`, `juguetes`, `herramientas`, `mascotas`). |
+| `marca` | Marca exacta (sin distinguir mayúsculas). |
+| `precio_min`, `precio_max` | Rango de precio en MXN. |
+| `peso_max` | Peso máximo del producto en kg. |
+| `solo_disponibles` | `true` para ocultar los agotados. |
+| `orden` | `relevancia` (por defecto), `precio_asc`, `precio_desc`, `calificacion`, `nombre` o `peso_asc`. |
+
+Respuesta `200`: `{"productos": [...], "total": n, "facetas": {"marcas": [...], "precio_min",
+"precio_max"}}`. Las facetas se calculan con la búsqueda y la categoría, antes de filtrar por
+marca y precio, para que la app arme el panel de filtros.
+
+Errores: `400 datos_invalidos` (número inválido, `precio_min` > `precio_max`, `orden`
+desconocido), `404 no_encontrado` (categoría inexistente).
+
+#### Detalle de un producto
+
+`GET /api/catalogo/productos/<sku>/` → `200` con el producto o `404 no_encontrado`.
+
+#### Categorías
+
+`GET /api/catalogo/categorias/` → `{"categorias": [{"clave", "nombre", "descripcion",
+"total_productos"}], "total": n}`.
+
+#### Ubicaciones de entrega
+
+`GET /api/catalogo/ubicaciones/` → `{"ubicaciones": [{"clave", "nombre", "estado",
+"distancia_km"}], "total": n}`. La distancia se calcula desde el almacén central (Centro
+Histórico, CDMX) con la fórmula de Haversine por un factor de ruta de 1.3.
+
+#### Armar el paquete de un envío
+
+`POST /api/catalogo/paquete/`
+
+```json
+{"productos": [{"sku": "COM-001", "cantidad": 1}, {"sku": "MOD-002", "cantidad": 1}],
+ "ubicacion": "coyoacan"}
+```
+
+Respuesta `200`: líneas con precio y peso, `piezas`, `subtotal_productos`, `peso_kg` (suma),
+`dimensiones_cm` de la caja, `origen`, `destino` y `distancia_km`. La caja usa el largo y el
+ancho mayores de los productos y el alto necesario para el volumen total (5 % de holgura);
+con un solo producto es su propia caja.
+
+Errores: `400 datos_invalidos`, `404 no_encontrado` (SKU o ubicación), `409 sin_existencias`.
+
+**Consumido por:** app_flutter (carrito, antes de pedir la recomendación) y `pedidos` (para
+calcular el envío de un pedido de productos con datos del servidor).
+
 ### Listar medios de entrega
 
 | Campo | Valor |
@@ -384,6 +460,33 @@ Reglas de validación (las aplica el servidor):
 
 **Consumido por:** app_flutter (formulario de pedido).
 
+#### Pedido de productos
+
+Si el cuerpo trae `productos`, es una compra de la tienda y el cliente **no** manda peso,
+medidas, distancia, origen ni destino: `pedidos` llama a `POST /api/catalogo/paquete/` y usa
+lo que calcula el catálogo.
+
+```json
+{
+  "productos": [{"sku": "ELE-002", "cantidad": 1}],
+  "ubicacion": "coyoacan",
+  "direccion": "Av. Universidad 1000",
+  "urgente": false,
+  "seguro": false,
+  "medio": "motocicleta",
+  "tipo_servicio": "estandar",
+  "recomendacion": {"medio_modelo": "motocicleta", "medio_final": "motocicleta",
+                    "confianza": 0.89, "corregido_por_reglas": false}
+}
+```
+
+- `direccion`, `fecha_limite` y `recomendacion` son opcionales. Sin `fecha_limite` se
+  calcula con `tiempo_max_horas` del tipo de servicio.
+- La respuesta agrega `productos`, `subtotal_productos`, `total` (productos + envío) y
+  `recomendacion` (lo que vio el cliente, guardado con el folio).
+- Errores adicionales: `400 datos_invalidos` (SKU o ubicación inexistente) y
+  `409 sin_existencias`.
+
 ### Consultar un pedido por folio
 
 | Campo | Valor |
@@ -542,6 +645,9 @@ Reglas de validación:
 | `corregido_por_reglas` | `true` si una regla descartó a `medio_modelo` y `medio_final` es distinto. |
 | `motivo` | Texto corto que explica la decisión. Si hubo corrección, nombra la regla. |
 | `alternativas` | Otros medios que cumplen las reglas, sin `medio_final`, ordenados por la probabilidad del modelo (`confianza`). Puede ser una lista vacía. |
+| `confianza_final` | Probabilidad que el modelo asignó a `medio_final`. |
+| `ranking` | Los cuatro medios en el orden del modelo. Cada uno trae `posicion`, `medio`, `confianza`, `apto`, `elegido`, `descartado_por` (`{"codigo", "nombre", "motivo"}` de la primera regla que lo descartó, o `null`) y `reglas` (resultado de R1 a R4: `{"codigo", "nombre", "cumple", "detalle"}`). |
+| `pasos` | Explicación paso a paso: `{"numero", "titulo", "tipo", "detalle"}` con `tipo` `entrada` (datos del paquete), `modelo` (probabilidades), `reglas`, `evaluacion` (uno por medio, con `medio` y `apto`) y `decision`. |
 
 Los valores de `medio_modelo`, `medio_final` y `alternativas[].medio` son las claves del
 catálogo: `camioneta`, `motocicleta`, `bicicleta` o `dron`.

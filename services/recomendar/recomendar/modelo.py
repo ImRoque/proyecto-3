@@ -27,6 +27,15 @@ class ModeloRecomendador:
         self.clasificador = clasificador
         self.features = list(features)
 
+    @property
+    def descripcion(self):
+        """Nombre legible del clasificador, para explicar la recomendación."""
+        nombre = type(self.clasificador).__name__
+        if hasattr(self.clasificador, "get_depth"):
+            return (f"modelo {nombre} (profundidad {self.clasificador.get_depth()}, "
+                    f"{self.clasificador.get_n_leaves()} hojas)")
+        return f"modelo {nombre}"
+
     def probabilidades(self, envio):
         """Probabilidad por medio, por ejemplo {"dron": 0.62, "motocicleta": 0.25, ...}."""
         valores = envio.como_features()

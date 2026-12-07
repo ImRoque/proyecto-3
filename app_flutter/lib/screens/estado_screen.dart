@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/api_client.dart';
+import '../tema.dart';
 
 /// Servicios cuyo estado se consulta, en el orden en que se muestran.
 const List<String> serviciosMonitoreados = ['catalogo', 'pedidos', 'recomendar', 'asistente'];
@@ -99,7 +100,7 @@ class _TarjetaServicio extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = estado.conectado ? Colors.green : Colors.red;
+    final color = estado.conectado ? Paleta.salvia : Paleta.error;
     return Card(
       child: ListTile(
         leading: Icon(estado.conectado ? Icons.check_circle : Icons.error, color: color),

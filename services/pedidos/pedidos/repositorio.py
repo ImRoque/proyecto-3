@@ -47,6 +47,10 @@ class PedidoRepositorio:
             "tipo_servicio": pedido.tipo_servicio,
             "costo": float(pedido.costo),
             "moneda": "MXN",
+            "productos": pedido.productos,
+            "subtotal_productos": float(pedido.subtotal_productos),
+            "total": float(pedido.subtotal_productos + pedido.costo),
+            "recomendacion": pedido.recomendacion,
             "fecha_creacion": _fecha_hora(pedido.fecha_creacion),
         }
 
@@ -96,6 +100,9 @@ class PedidoRepositorio:
                         medio=datos["medio"],
                         tipo_servicio=datos["tipo_servicio"],
                         costo=costo,
+                        productos=datos.get("productos_detalle", []),
+                        subtotal_productos=datos.get("subtotal_productos", 0),
+                        recomendacion=datos.get("recomendacion"),
                         idempotency_key=idempotency_key,
                         huella_cuerpo=huella_cuerpo,
                     )

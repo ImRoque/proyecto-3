@@ -166,7 +166,7 @@ python -m entrenamiento.entrenar
 ```
 
 `entrenar.py` separa 80 % para entrenamiento y 20 % para prueba (estratificado, semilla 42),
-entrena un `RandomForestClassifier` (200 árboles, `min_samples_leaf=2`) e imprime accuracy,
+entrena un `DecisionTreeClassifier` (`max_depth=8`, `min_samples_leaf=5`) e imprime accuracy,
 matriz de confusión y reporte por clase.
 
 El `.joblib` guarda un diccionario con `modelo`, `features` (orden de las columnas),
@@ -178,23 +178,23 @@ de scikit-learn que está en `requirements.txt`.
 Resultado real de `python -m entrenamiento.entrenar` con el dataset de este repositorio
 (Python 3.12.10, scikit-learn 1.9.1), sobre 600 filas de prueba:
 
-**Accuracy: 0.9617**
+**Accuracy: 0.9633**
 
 Matriz de confusión (filas = real, columnas = predicho):
 
 | | camioneta | motocicleta | bicicleta | dron |
 |---|---|---|---|---|
 | **camioneta** | 228 | 12 | 0 | 1 |
-| **motocicleta** | 1 | 230 | 2 | 1 |
-| **bicicleta** | 0 | 3 | 65 | 0 |
-| **dron** | 0 | 1 | 2 | 54 |
+| **motocicleta** | 0 | 231 | 2 | 1 |
+| **bicicleta** | 0 | 2 | 66 | 0 |
+| **dron** | 0 | 1 | 3 | 53 |
 
 | Clase | Precisión | Recall | F1 |
 |---|---|---|---|
-| camioneta | 0.996 | 0.946 | 0.970 |
-| motocicleta | 0.935 | 0.983 | 0.958 |
-| bicicleta | 0.942 | 0.956 | 0.949 |
-| dron | 0.964 | 0.947 | 0.956 |
+| camioneta | 1.000 | 0.946 | 0.972 |
+| motocicleta | 0.939 | 0.987 | 0.963 |
+| bicicleta | 0.930 | 0.971 | 0.950 |
+| dron | 0.964 | 0.930 | 0.946 |
 
 El error más común es confundir camioneta con motocicleta (12 casos). Parte de los errores
 viene del 5 % de ruido que se metió a propósito en las etiquetas. Como el dataset es

@@ -78,6 +78,75 @@ class SolicitudPedido {
   };
 }
 
+/// Cuerpo de `POST /api/pedidos/` para comprar productos.
+///
+/// El cliente solo manda qué compra y dónde está: peso, medidas y distancia los calcula el
+/// servidor con los datos del catálogo.
+class SolicitudPedidoProductos {
+  const SolicitudPedidoProductos({
+    required this.productos,
+    required this.ubicacion,
+    required this.direccion,
+    required this.urgente,
+    required this.seguro,
+    required this.medio,
+    required this.tipoServicio,
+    this.recomendacion,
+  });
+
+  /// `[{sku, cantidad}]`.
+  final List<Map<String, dynamic>> productos;
+
+  /// Clave de la ubicación del catálogo.
+  final String ubicacion;
+
+  /// Calle y número (opcional).
+  final String direccion;
+  final bool urgente;
+  final bool seguro;
+  final String medio;
+  final String tipoServicio;
+
+  /// Resumen de la recomendación que vio el cliente, para guardarla con el folio.
+  final Map<String, dynamic>? recomendacion;
+
+  Map<String, dynamic> toJson() => {
+    'productos': productos,
+    'ubicacion': ubicacion,
+    if (direccion.trim().isNotEmpty) 'direccion': direccion.trim(),
+    'urgente': urgente,
+    'seguro': seguro,
+    'medio': medio,
+    'tipo_servicio': tipoServicio,
+    'recomendacion': ?recomendacion,
+  };
+}
+
+/// Producto comprado dentro de un pedido.
+class ProductoPedido {
+  const ProductoPedido({
+    required this.sku,
+    required this.nombre,
+    required this.cantidad,
+    required this.precioUnitario,
+    required this.importe,
+  });
+
+  factory ProductoPedido.fromJson(Map<String, dynamic> json) => ProductoPedido(
+    sku: json['sku'] as String,
+    nombre: json['nombre'] as String,
+    cantidad: (json['cantidad'] as num).toInt(),
+    precioUnitario: (json['precio_unitario'] as num).toDouble(),
+    importe: (json['importe'] as num).toDouble(),
+  );
+
+  final String sku;
+  final String nombre;
+  final int cantidad;
+  final double precioUnitario;
+  final double importe;
+}
+
 /// Respuesta de registrar un pedido (datos completos).
 class Pedido {
   const Pedido({
@@ -96,7 +165,10 @@ class Pedido {
     required this.costo,
     required this.moneda,
     required this.fechaCreacion,
-  });
+    this.productos = const [],
+    this.subtotalProductos = 0,
+    double? total,
+  }) : total = total ?? costo + subtotalProductos;
 
   /// Crea el pedido a partir del JSON del contrato. Si no cumple, lanza [FormatException].
   ///
@@ -119,6 +191,12 @@ class Pedido {
         costo: (json['costo'] as num).toDouble(),
         moneda: json['moneda'] as String,
         fechaCreacion: DateTime.parse(json['fecha_creacion'] as String),
+        productos: [
+          for (final p in (json['productos'] as List?) ?? const [])
+            ProductoPedido.fromJson(p as Map<String, dynamic>),
+        ],
+        subtotalProductos: (json['subtotal_productos'] as num? ?? 0).toDouble(),
+        total: (json['total'] as num?)?.toDouble(),
       );
     } on TypeError {
       throw const FormatException('El pedido no tiene el formato del contrato.');
@@ -137,9 +215,17 @@ class Pedido {
   final DateTime fechaLimite;
   final String medio;
   final String tipoServicio;
+  /// Costo del envío.
   final double costo;
   final String moneda;
   final DateTime fechaCreacion;
+
+  /// Productos comprados; vacío en un pedido de solo envío.
+  final List<ProductoPedido> productos;
+  final double subtotalProductos;
+
+  /// Productos más envío.
+  final double total;
 }
 
 /// Respuesta de `GET /api/pedidos/<folio>/`: solo datos mínimos para rastrear.

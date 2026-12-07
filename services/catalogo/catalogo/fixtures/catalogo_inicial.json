@@ -87,5 +87,1292 @@
       "tiempo_max_horas": 12,
       "multiplicador_costo": 2.0
     }
+  },
+  {
+    "model": "catalogo.categoria",
+    "pk": 1,
+    "fields": {
+      "clave": "electronica",
+      "nombre": "Electrónica",
+      "descripcion": "Celulares, audio, televisores y relojes inteligentes"
+    }
+  },
+  {
+    "model": "catalogo.categoria",
+    "pk": 2,
+    "fields": {
+      "clave": "computo",
+      "nombre": "Cómputo",
+      "descripcion": "Laptops, monitores, impresoras y accesorios"
+    }
+  },
+  {
+    "model": "catalogo.categoria",
+    "pk": 3,
+    "fields": {
+      "clave": "hogar",
+      "nombre": "Hogar y cocina",
+      "descripcion": "Blancos, muebles, iluminación y utensilios"
+    }
+  },
+  {
+    "model": "catalogo.categoria",
+    "pk": 4,
+    "fields": {
+      "clave": "electrodomesticos",
+      "nombre": "Electrodomésticos",
+      "descripcion": "Línea blanca y pequeños electrodomésticos"
+    }
+  },
+  {
+    "model": "catalogo.categoria",
+    "pk": 5,
+    "fields": {
+      "clave": "deportes",
+      "nombre": "Deportes",
+      "descripcion": "Equipo para entrenar, correr y jugar"
+    }
+  },
+  {
+    "model": "catalogo.categoria",
+    "pk": 6,
+    "fields": {
+      "clave": "moda",
+      "nombre": "Ropa y accesorios",
+      "descripcion": "Ropa, mochilas, maletas y lentes"
+    }
+  },
+  {
+    "model": "catalogo.categoria",
+    "pk": 7,
+    "fields": {
+      "clave": "libros",
+      "nombre": "Libros",
+      "descripcion": "Novelas, cómics, cocina y divulgación"
+    }
+  },
+  {
+    "model": "catalogo.categoria",
+    "pk": 8,
+    "fields": {
+      "clave": "juguetes",
+      "nombre": "Juguetes",
+      "descripcion": "Juegos de mesa, construcción y control remoto"
+    }
+  },
+  {
+    "model": "catalogo.categoria",
+    "pk": 9,
+    "fields": {
+      "clave": "herramientas",
+      "nombre": "Herramientas",
+      "descripcion": "Herramienta eléctrica y manual"
+    }
+  },
+  {
+    "model": "catalogo.categoria",
+    "pk": 10,
+    "fields": {
+      "clave": "mascotas",
+      "nombre": "Mascotas",
+      "descripcion": "Alimento, camas y accesorios para perros y gatos"
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 1,
+    "fields": {
+      "sku": "ELE-001",
+      "nombre": "Audífonos inalámbricos con cancelación de ruido",
+      "descripcion": "Diadema Bluetooth 5.3 con 30 horas de batería, cancelación activa de ruido y estuche rígido.",
+      "categoria": 1,
+      "marca": "Sonora",
+      "precio": "2499.00",
+      "stock": 35,
+      "calificacion": 4.6,
+      "num_resenas": 1284,
+      "peso_kg": 0.35,
+      "largo_cm": 20,
+      "ancho_cm": 18,
+      "alto_cm": 9
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 2,
+    "fields": {
+      "sku": "ELE-002",
+      "nombre": "Smartphone 128 GB pantalla 6.5\"",
+      "descripcion": "Pantalla AMOLED de 6.5 pulgadas, cámara triple de 50 MP y batería de 5000 mAh.",
+      "categoria": 1,
+      "marca": "Nexo",
+      "precio": "5999.00",
+      "stock": 50,
+      "calificacion": 4.4,
+      "num_resenas": 2310,
+      "peso_kg": 0.45,
+      "largo_cm": 17,
+      "ancho_cm": 10,
+      "alto_cm": 6
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 3,
+    "fields": {
+      "sku": "ELE-003",
+      "nombre": "Bocina Bluetooth portátil resistente al agua",
+      "descripcion": "Sonido 360°, certificación IPX7 y 12 horas de reproducción continua.",
+      "categoria": 1,
+      "marca": "Sonora",
+      "precio": "899.00",
+      "stock": 80,
+      "calificacion": 4.5,
+      "num_resenas": 3102,
+      "peso_kg": 0.6,
+      "largo_cm": 20,
+      "ancho_cm": 9,
+      "alto_cm": 9
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 4,
+    "fields": {
+      "sku": "ELE-004",
+      "nombre": "Smart TV 55\" 4K UHD",
+      "descripcion": "Televisor LED 4K con HDR, tres puertos HDMI y apps de streaming integradas.",
+      "categoria": 1,
+      "marca": "Visión",
+      "precio": "8999.00",
+      "stock": 12,
+      "calificacion": 4.7,
+      "num_resenas": 954,
+      "peso_kg": 18.5,
+      "largo_cm": 135,
+      "ancho_cm": 16,
+      "alto_cm": 82
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 5,
+    "fields": {
+      "sku": "ELE-005",
+      "nombre": "Reloj inteligente deportivo",
+      "descripcion": "Monitor de ritmo cardiaco, GPS integrado y más de 100 modos deportivos.",
+      "categoria": 1,
+      "marca": "Nexo",
+      "precio": "1899.00",
+      "stock": 60,
+      "calificacion": 4.3,
+      "num_resenas": 1720,
+      "peso_kg": 0.2,
+      "largo_cm": 12,
+      "ancho_cm": 10,
+      "alto_cm": 8
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 6,
+    "fields": {
+      "sku": "ELE-006",
+      "nombre": "Consola de videojuegos 1 TB",
+      "descripcion": "Consola de nueva generación con 1 TB de almacenamiento y un control inalámbrico.",
+      "categoria": 1,
+      "marca": "Pixel",
+      "precio": "9499.00",
+      "stock": 15,
+      "calificacion": 4.8,
+      "num_resenas": 4021,
+      "peso_kg": 4.8,
+      "largo_cm": 45,
+      "ancho_cm": 38,
+      "alto_cm": 15
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 7,
+    "fields": {
+      "sku": "COM-001",
+      "nombre": "Laptop 15.6\" 16 GB RAM 512 GB SSD",
+      "descripcion": "Procesador de 8 núcleos, pantalla Full HD y teclado retroiluminado.",
+      "categoria": 2,
+      "marca": "Orion",
+      "precio": "14999.00",
+      "stock": 20,
+      "calificacion": 4.5,
+      "num_resenas": 812,
+      "peso_kg": 2.6,
+      "largo_cm": 45,
+      "ancho_cm": 32,
+      "alto_cm": 8
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 8,
+    "fields": {
+      "sku": "COM-002",
+      "nombre": "Monitor 27\" QHD 165 Hz",
+      "descripcion": "Panel IPS QHD de 27 pulgadas con 165 Hz y 1 ms de respuesta.",
+      "categoria": 2,
+      "marca": "Visión",
+      "precio": "4599.00",
+      "stock": 18,
+      "calificacion": 4.6,
+      "num_resenas": 640,
+      "peso_kg": 6.2,
+      "largo_cm": 70,
+      "ancho_cm": 20,
+      "alto_cm": 48
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 9,
+    "fields": {
+      "sku": "COM-003",
+      "nombre": "Teclado mecánico RGB",
+      "descripcion": "Interruptores mecánicos rojos, iluminación RGB por tecla y reposamuñecas.",
+      "categoria": 2,
+      "marca": "Orion",
+      "precio": "1299.00",
+      "stock": 45,
+      "calificacion": 4.4,
+      "num_resenas": 1530,
+      "peso_kg": 1.1,
+      "largo_cm": 46,
+      "ancho_cm": 16,
+      "alto_cm": 6
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 10,
+    "fields": {
+      "sku": "COM-004",
+      "nombre": "Mouse inalámbrico ergonómico",
+      "descripcion": "Diseño vertical, seis botones y batería recargable por USB-C.",
+      "categoria": 2,
+      "marca": "Orion",
+      "precio": "449.00",
+      "stock": 120,
+      "calificacion": 4.2,
+      "num_resenas": 2875,
+      "peso_kg": 0.15,
+      "largo_cm": 14,
+      "ancho_cm": 9,
+      "alto_cm": 6
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 11,
+    "fields": {
+      "sku": "COM-005",
+      "nombre": "Impresora multifuncional de tinta continua",
+      "descripcion": "Imprime, copia y escanea; tanques de tinta recargables y Wi-Fi.",
+      "categoria": 2,
+      "marca": "Tinta+",
+      "precio": "3299.00",
+      "stock": 25,
+      "calificacion": 4.3,
+      "num_resenas": 702,
+      "peso_kg": 7.5,
+      "largo_cm": 48,
+      "ancho_cm": 40,
+      "alto_cm": 25
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 12,
+    "fields": {
+      "sku": "COM-006",
+      "nombre": "Disco duro externo 2 TB",
+      "descripcion": "USB 3.2, compatible con PC, Mac y consolas.",
+      "categoria": 2,
+      "marca": "Orion",
+      "precio": "1399.00",
+      "stock": 70,
+      "calificacion": 4.5,
+      "num_resenas": 1980,
+      "peso_kg": 0.25,
+      "largo_cm": 15,
+      "ancho_cm": 11,
+      "alto_cm": 4
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 13,
+    "fields": {
+      "sku": "HOG-001",
+      "nombre": "Juego de sartenes antiadherentes (3 piezas)",
+      "descripcion": "Sartenes de 20, 24 y 28 cm con recubrimiento cerámico libre de PFOA.",
+      "categoria": 3,
+      "marca": "Cocina Viva",
+      "precio": "1199.00",
+      "stock": 40,
+      "calificacion": 4.4,
+      "num_resenas": 860,
+      "peso_kg": 3.4,
+      "largo_cm": 52,
+      "ancho_cm": 30,
+      "alto_cm": 15
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 14,
+    "fields": {
+      "sku": "HOG-002",
+      "nombre": "Juego de sábanas matrimonial",
+      "descripcion": "Microfibra suave de 1800 hilos, incluye sábana, sábana de cajón y dos fundas.",
+      "categoria": 3,
+      "marca": "Descanso",
+      "precio": "649.00",
+      "stock": 90,
+      "calificacion": 4.3,
+      "num_resenas": 1240,
+      "peso_kg": 1.3,
+      "largo_cm": 35,
+      "ancho_cm": 28,
+      "alto_cm": 8
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 15,
+    "fields": {
+      "sku": "HOG-003",
+      "nombre": "Lámpara de escritorio LED",
+      "descripcion": "Brazo ajustable, tres tonos de luz y puerto USB para cargar el celular.",
+      "categoria": 3,
+      "marca": "Luz Clara",
+      "precio": "549.00",
+      "stock": 55,
+      "calificacion": 4.1,
+      "num_resenas": 430,
+      "peso_kg": 0.9,
+      "largo_cm": 38,
+      "ancho_cm": 18,
+      "alto_cm": 12
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 16,
+    "fields": {
+      "sku": "HOG-004",
+      "nombre": "Silla de oficina ergonómica",
+      "descripcion": "Respaldo de malla, soporte lumbar y descansabrazos ajustables.",
+      "categoria": 3,
+      "marca": "Confort",
+      "precio": "3899.00",
+      "stock": 14,
+      "calificacion": 4.5,
+      "num_resenas": 512,
+      "peso_kg": 14.0,
+      "largo_cm": 70,
+      "ancho_cm": 65,
+      "alto_cm": 35
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 17,
+    "fields": {
+      "sku": "HOG-005",
+      "nombre": "Colchón matrimonial en caja",
+      "descripcion": "Colchón de espuma viscoelástica que se entrega enrollado y comprimido.",
+      "categoria": 3,
+      "marca": "Descanso",
+      "precio": "6499.00",
+      "stock": 8,
+      "calificacion": 4.7,
+      "num_resenas": 389,
+      "peso_kg": 28.0,
+      "largo_cm": 107,
+      "ancho_cm": 45,
+      "alto_cm": 45
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 18,
+    "fields": {
+      "sku": "HOG-006",
+      "nombre": "Set de 6 vasos de vidrio",
+      "descripcion": "Vasos de vidrio templado de 450 ml, aptos para lavavajillas.",
+      "categoria": 3,
+      "marca": "Cocina Viva",
+      "precio": "299.00",
+      "stock": 75,
+      "calificacion": 4.0,
+      "num_resenas": 210,
+      "peso_kg": 1.8,
+      "largo_cm": 30,
+      "ancho_cm": 20,
+      "alto_cm": 15
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 19,
+    "fields": {
+      "sku": "ELD-001",
+      "nombre": "Refrigerador 14 pies cúbicos",
+      "descripcion": "Refrigerador de dos puertas, sin escarcha y con despachador de agua.",
+      "categoria": 4,
+      "marca": "FríoMax",
+      "precio": "12999.00",
+      "stock": 6,
+      "calificacion": 4.6,
+      "num_resenas": 344,
+      "peso_kg": 62.0,
+      "largo_cm": 180,
+      "ancho_cm": 70,
+      "alto_cm": 68
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 20,
+    "fields": {
+      "sku": "ELD-002",
+      "nombre": "Lavadora automática 19 kg",
+      "descripcion": "Carga superior, 12 ciclos de lavado y tecnología de ahorro de agua.",
+      "categoria": 4,
+      "marca": "FríoMax",
+      "precio": "10499.00",
+      "stock": 7,
+      "calificacion": 4.5,
+      "num_resenas": 298,
+      "peso_kg": 48.0,
+      "largo_cm": 98,
+      "ancho_cm": 64,
+      "alto_cm": 65
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 21,
+    "fields": {
+      "sku": "ELD-003",
+      "nombre": "Horno de microondas 1.1 pies",
+      "descripcion": "1000 W de potencia, 10 niveles y menú de cocción automática.",
+      "categoria": 4,
+      "marca": "Cocina Viva",
+      "precio": "1899.00",
+      "stock": 22,
+      "calificacion": 4.4,
+      "num_resenas": 1105,
+      "peso_kg": 11.5,
+      "largo_cm": 50,
+      "ancho_cm": 40,
+      "alto_cm": 30
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 22,
+    "fields": {
+      "sku": "ELD-004",
+      "nombre": "Licuadora 10 velocidades",
+      "descripcion": "Vaso de vidrio de 1.5 L, cuchillas de acero inoxidable y función pulso.",
+      "categoria": 4,
+      "marca": "Cocina Viva",
+      "precio": "899.00",
+      "stock": 48,
+      "calificacion": 4.3,
+      "num_resenas": 1789,
+      "peso_kg": 3.2,
+      "largo_cm": 25,
+      "ancho_cm": 22,
+      "alto_cm": 40
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 23,
+    "fields": {
+      "sku": "ELD-005",
+      "nombre": "Aspiradora robot con mapeo",
+      "descripcion": "Aspira y trapea, se controla desde el celular y regresa sola a su base.",
+      "categoria": 4,
+      "marca": "Limpio",
+      "precio": "4999.00",
+      "stock": 16,
+      "calificacion": 4.2,
+      "num_resenas": 623,
+      "peso_kg": 3.6,
+      "largo_cm": 36,
+      "ancho_cm": 36,
+      "alto_cm": 10
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 24,
+    "fields": {
+      "sku": "ELD-006",
+      "nombre": "Freidora de aire 5 L",
+      "descripcion": "Cocina sin aceite, pantalla táctil y ocho programas preestablecidos.",
+      "categoria": 4,
+      "marca": "Cocina Viva",
+      "precio": "1599.00",
+      "stock": 33,
+      "calificacion": 4.6,
+      "num_resenas": 2210,
+      "peso_kg": 5.1,
+      "largo_cm": 38,
+      "ancho_cm": 32,
+      "alto_cm": 34
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 25,
+    "fields": {
+      "sku": "DEP-001",
+      "nombre": "Bicicleta de montaña rodada 29",
+      "descripcion": "Cuadro de aluminio, 21 velocidades y frenos de disco mecánicos.",
+      "categoria": 5,
+      "marca": "Ruta",
+      "precio": "7499.00",
+      "stock": 9,
+      "calificacion": 4.5,
+      "num_resenas": 276,
+      "peso_kg": 15.5,
+      "largo_cm": 145,
+      "ancho_cm": 25,
+      "alto_cm": 75
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 26,
+    "fields": {
+      "sku": "DEP-002",
+      "nombre": "Juego de mancuernas ajustables 20 kg",
+      "descripcion": "Par de mancuernas con discos intercambiables y seguros de rosca.",
+      "categoria": 5,
+      "marca": "FitPro",
+      "precio": "2299.00",
+      "stock": 20,
+      "calificacion": 4.4,
+      "num_resenas": 518,
+      "peso_kg": 21.0,
+      "largo_cm": 42,
+      "ancho_cm": 22,
+      "alto_cm": 22
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 27,
+    "fields": {
+      "sku": "DEP-003",
+      "nombre": "Tapete de yoga antiderrapante",
+      "descripcion": "Tapete de 6 mm con correa para transportarlo enrollado.",
+      "categoria": 5,
+      "marca": "FitPro",
+      "precio": "399.00",
+      "stock": 100,
+      "calificacion": 4.3,
+      "num_resenas": 1342,
+      "peso_kg": 1.1,
+      "largo_cm": 60,
+      "ancho_cm": 12,
+      "alto_cm": 12
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 28,
+    "fields": {
+      "sku": "DEP-004",
+      "nombre": "Balón de fútbol profesional",
+      "descripcion": "Balón número 5 termosellado, ideal para pasto natural o sintético.",
+      "categoria": 5,
+      "marca": "Gol",
+      "precio": "549.00",
+      "stock": 65,
+      "calificacion": 4.6,
+      "num_resenas": 980,
+      "peso_kg": 0.45,
+      "largo_cm": 23,
+      "ancho_cm": 23,
+      "alto_cm": 23
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 29,
+    "fields": {
+      "sku": "DEP-005",
+      "nombre": "Tenis para correr",
+      "descripcion": "Suela amortiguada, malla transpirable y plantilla removible.",
+      "categoria": 5,
+      "marca": "Ruta",
+      "precio": "1699.00",
+      "stock": 42,
+      "calificacion": 4.5,
+      "num_resenas": 1621,
+      "peso_kg": 0.8,
+      "largo_cm": 33,
+      "ancho_cm": 22,
+      "alto_cm": 13
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 30,
+    "fields": {
+      "sku": "DEP-006",
+      "nombre": "Caminadora eléctrica plegable",
+      "descripcion": "Motor de 2.5 HP, velocidad hasta 14 km/h e inclinación automática.",
+      "categoria": 5,
+      "marca": "FitPro",
+      "precio": "11999.00",
+      "stock": 5,
+      "calificacion": 4.4,
+      "num_resenas": 187,
+      "peso_kg": 55.0,
+      "largo_cm": 160,
+      "ancho_cm": 70,
+      "alto_cm": 25
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 31,
+    "fields": {
+      "sku": "MOD-001",
+      "nombre": "Chamarra impermeable",
+      "descripcion": "Chamarra rompevientos con capucha y costuras selladas.",
+      "categoria": 6,
+      "marca": "Andes",
+      "precio": "1499.00",
+      "stock": 38,
+      "calificacion": 4.4,
+      "num_resenas": 690,
+      "peso_kg": 0.9,
+      "largo_cm": 35,
+      "ancho_cm": 30,
+      "alto_cm": 8
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 32,
+    "fields": {
+      "sku": "MOD-002",
+      "nombre": "Mochila urbana 25 L",
+      "descripcion": "Compartimento acolchado para laptop de 15.6\" y puerto USB.",
+      "categoria": 6,
+      "marca": "Andes",
+      "precio": "899.00",
+      "stock": 57,
+      "calificacion": 4.6,
+      "num_resenas": 1430,
+      "peso_kg": 0.7,
+      "largo_cm": 45,
+      "ancho_cm": 30,
+      "alto_cm": 15
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 33,
+    "fields": {
+      "sku": "MOD-003",
+      "nombre": "Lentes de sol polarizados",
+      "descripcion": "Protección UV400, armazón ligero y estuche incluido.",
+      "categoria": 6,
+      "marca": "Brisa",
+      "precio": "699.00",
+      "stock": 85,
+      "calificacion": 4.2,
+      "num_resenas": 512,
+      "peso_kg": 0.1,
+      "largo_cm": 16,
+      "ancho_cm": 7,
+      "alto_cm": 5
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 34,
+    "fields": {
+      "sku": "MOD-004",
+      "nombre": "Playera deportiva dry-fit",
+      "descripcion": "Tela de secado rápido y costuras planas para evitar rozaduras.",
+      "categoria": 6,
+      "marca": "Gol",
+      "precio": "349.00",
+      "stock": 150,
+      "calificacion": 4.3,
+      "num_resenas": 2054,
+      "peso_kg": 0.2,
+      "largo_cm": 30,
+      "ancho_cm": 25,
+      "alto_cm": 3
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 35,
+    "fields": {
+      "sku": "MOD-005",
+      "nombre": "Maleta de viaje mediana",
+      "descripcion": "Maleta rígida de 24\" con ruedas 360° y candado TSA.",
+      "categoria": 6,
+      "marca": "Andes",
+      "precio": "2199.00",
+      "stock": 19,
+      "calificacion": 4.5,
+      "num_resenas": 433,
+      "peso_kg": 3.9,
+      "largo_cm": 66,
+      "ancho_cm": 44,
+      "alto_cm": 27
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 36,
+    "fields": {
+      "sku": "LIB-001",
+      "nombre": "Novela de misterio (pasta blanda)",
+      "descripcion": "Thriller ganador de premios, 420 páginas.",
+      "categoria": 7,
+      "marca": "Editorial Faro",
+      "precio": "299.00",
+      "stock": 110,
+      "calificacion": 4.6,
+      "num_resenas": 2870,
+      "peso_kg": 0.4,
+      "largo_cm": 23,
+      "ancho_cm": 15,
+      "alto_cm": 3
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 37,
+    "fields": {
+      "sku": "LIB-002",
+      "nombre": "Enciclopedia ilustrada de ciencia",
+      "descripcion": "Pasta dura, 500 páginas a color sobre física, química, biología y espacio.",
+      "categoria": 7,
+      "marca": "Editorial Faro",
+      "precio": "899.00",
+      "stock": 26,
+      "calificacion": 4.8,
+      "num_resenas": 356,
+      "peso_kg": 2.3,
+      "largo_cm": 31,
+      "ancho_cm": 24,
+      "alto_cm": 5
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 38,
+    "fields": {
+      "sku": "LIB-003",
+      "nombre": "Colección de cómics (5 tomos)",
+      "descripcion": "Caja coleccionable con los cinco tomos de la saga completa.",
+      "categoria": 7,
+      "marca": "Viñeta",
+      "precio": "999.00",
+      "stock": 30,
+      "calificacion": 4.7,
+      "num_resenas": 815,
+      "peso_kg": 1.8,
+      "largo_cm": 27,
+      "ancho_cm": 18,
+      "alto_cm": 10
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 39,
+    "fields": {
+      "sku": "LIB-004",
+      "nombre": "Libro de cocina mexicana",
+      "descripcion": "Más de 150 recetas tradicionales paso a paso.",
+      "categoria": 7,
+      "marca": "Editorial Faro",
+      "precio": "549.00",
+      "stock": 44,
+      "calificacion": 4.5,
+      "num_resenas": 402,
+      "peso_kg": 1.2,
+      "largo_cm": 28,
+      "ancho_cm": 22,
+      "alto_cm": 3
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 40,
+    "fields": {
+      "sku": "JUG-001",
+      "nombre": "Set de bloques de construcción 1000 piezas",
+      "descripcion": "Bloques compatibles con las marcas más populares, incluye instructivo.",
+      "categoria": 8,
+      "marca": "Bloka",
+      "precio": "1299.00",
+      "stock": 40,
+      "calificacion": 4.7,
+      "num_resenas": 1960,
+      "peso_kg": 1.9,
+      "largo_cm": 38,
+      "ancho_cm": 26,
+      "alto_cm": 12
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 41,
+    "fields": {
+      "sku": "JUG-002",
+      "nombre": "Muñeca articulada con accesorios",
+      "descripcion": "Muñeca de 30 cm con tres cambios de ropa y accesorios.",
+      "categoria": 8,
+      "marca": "Alegría",
+      "precio": "499.00",
+      "stock": 70,
+      "calificacion": 4.3,
+      "num_resenas": 640,
+      "peso_kg": 0.5,
+      "largo_cm": 33,
+      "ancho_cm": 20,
+      "alto_cm": 7
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 42,
+    "fields": {
+      "sku": "JUG-003",
+      "nombre": "Carro a control remoto todo terreno",
+      "descripcion": "Escala 1:16, tracción 4x4 y batería recargable.",
+      "categoria": 8,
+      "marca": "Turbo",
+      "precio": "1099.00",
+      "stock": 36,
+      "calificacion": 4.4,
+      "num_resenas": 1188,
+      "peso_kg": 1.6,
+      "largo_cm": 40,
+      "ancho_cm": 25,
+      "alto_cm": 18
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 43,
+    "fields": {
+      "sku": "JUG-004",
+      "nombre": "Juego de mesa familiar",
+      "descripcion": "Para 2 a 6 jugadores desde 8 años; partidas de 45 minutos.",
+      "categoria": 8,
+      "marca": "Alegría",
+      "precio": "649.00",
+      "stock": 52,
+      "calificacion": 4.6,
+      "num_resenas": 932,
+      "peso_kg": 1.1,
+      "largo_cm": 30,
+      "ancho_cm": 30,
+      "alto_cm": 8
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 44,
+    "fields": {
+      "sku": "JUG-005",
+      "nombre": "Casa de muñecas de madera",
+      "descripcion": "Tres pisos, ocho habitaciones y 25 muebles incluidos.",
+      "categoria": 8,
+      "marca": "Alegría",
+      "precio": "2799.00",
+      "stock": 10,
+      "calificacion": 4.8,
+      "num_resenas": 211,
+      "peso_kg": 9.5,
+      "largo_cm": 70,
+      "ancho_cm": 30,
+      "alto_cm": 60
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 45,
+    "fields": {
+      "sku": "HER-001",
+      "nombre": "Taladro inalámbrico 20 V",
+      "descripcion": "Dos baterías, cargador rápido y maletín con 30 brocas.",
+      "categoria": 9,
+      "marca": "Fuerte",
+      "precio": "1899.00",
+      "stock": 28,
+      "calificacion": 4.6,
+      "num_resenas": 1430,
+      "peso_kg": 1.9,
+      "largo_cm": 30,
+      "ancho_cm": 25,
+      "alto_cm": 10
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 46,
+    "fields": {
+      "sku": "HER-002",
+      "nombre": "Caja de herramientas 120 piezas",
+      "descripcion": "Llaves, dados, desarmadores y pinzas en estuche rígido.",
+      "categoria": 9,
+      "marca": "Fuerte",
+      "precio": "1499.00",
+      "stock": 31,
+      "calificacion": 4.5,
+      "num_resenas": 870,
+      "peso_kg": 6.8,
+      "largo_cm": 45,
+      "ancho_cm": 30,
+      "alto_cm": 12
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 47,
+    "fields": {
+      "sku": "HER-003",
+      "nombre": "Escalera de aluminio 5 peldaños",
+      "descripcion": "Soporta hasta 120 kg, plegable y con bandeja para herramienta.",
+      "categoria": 9,
+      "marca": "Fuerte",
+      "precio": "1999.00",
+      "stock": 11,
+      "calificacion": 4.4,
+      "num_resenas": 302,
+      "peso_kg": 7.5,
+      "largo_cm": 150,
+      "ancho_cm": 45,
+      "alto_cm": 12
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 48,
+    "fields": {
+      "sku": "HER-004",
+      "nombre": "Juego de desarmadores de precisión",
+      "descripcion": "24 puntas magnéticas para celulares, laptops y electrónica.",
+      "categoria": 9,
+      "marca": "Fuerte",
+      "precio": "329.00",
+      "stock": 95,
+      "calificacion": 4.5,
+      "num_resenas": 1124,
+      "peso_kg": 0.3,
+      "largo_cm": 20,
+      "ancho_cm": 10,
+      "alto_cm": 3
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 49,
+    "fields": {
+      "sku": "MAS-001",
+      "nombre": "Alimento para perro adulto 20 kg",
+      "descripcion": "Croquetas con proteína de pollo y arroz para razas medianas y grandes.",
+      "categoria": 10,
+      "marca": "Can+",
+      "precio": "1299.00",
+      "stock": 45,
+      "calificacion": 4.7,
+      "num_resenas": 2689,
+      "peso_kg": 20.0,
+      "largo_cm": 70,
+      "ancho_cm": 45,
+      "alto_cm": 12
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 50,
+    "fields": {
+      "sku": "MAS-002",
+      "nombre": "Cama ortopédica para perro",
+      "descripcion": "Espuma de memoria y funda lavable, talla grande.",
+      "categoria": 10,
+      "marca": "Can+",
+      "precio": "899.00",
+      "stock": 24,
+      "calificacion": 4.5,
+      "num_resenas": 734,
+      "peso_kg": 2.2,
+      "largo_cm": 75,
+      "ancho_cm": 60,
+      "alto_cm": 15
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 51,
+    "fields": {
+      "sku": "MAS-003",
+      "nombre": "Rascador para gato de 3 niveles",
+      "descripcion": "Postes de sisal, casita y hamaca para descansar.",
+      "categoria": 10,
+      "marca": "Michi",
+      "precio": "749.00",
+      "stock": 18,
+      "calificacion": 4.4,
+      "num_resenas": 512,
+      "peso_kg": 4.5,
+      "largo_cm": 40,
+      "ancho_cm": 40,
+      "alto_cm": 60
+    }
+  },
+  {
+    "model": "catalogo.producto",
+    "pk": 52,
+    "fields": {
+      "sku": "MAS-004",
+      "nombre": "Collar con placa personalizada",
+      "descripcion": "Collar ajustable con placa grabada con el nombre y el teléfono.",
+      "categoria": 10,
+      "marca": "Michi",
+      "precio": "199.00",
+      "stock": 140,
+      "calificacion": 4.3,
+      "num_resenas": 980,
+      "peso_kg": 0.08,
+      "largo_cm": 15,
+      "ancho_cm": 10,
+      "alto_cm": 3
+    }
+  },
+  {
+    "model": "catalogo.ubicacion",
+    "pk": 1,
+    "fields": {
+      "clave": "centro",
+      "nombre": "Centro Histórico",
+      "estado": "Ciudad de México",
+      "latitud": 19.4342,
+      "longitud": -99.1386
+    }
+  },
+  {
+    "model": "catalogo.ubicacion",
+    "pk": 2,
+    "fields": {
+      "clave": "roma",
+      "nombre": "Roma Norte",
+      "estado": "Ciudad de México",
+      "latitud": 19.4195,
+      "longitud": -99.1617
+    }
+  },
+  {
+    "model": "catalogo.ubicacion",
+    "pk": 3,
+    "fields": {
+      "clave": "del_valle",
+      "nombre": "Del Valle",
+      "estado": "Ciudad de México",
+      "latitud": 19.385,
+      "longitud": -99.165
+    }
+  },
+  {
+    "model": "catalogo.ubicacion",
+    "pk": 4,
+    "fields": {
+      "clave": "polanco",
+      "nombre": "Polanco",
+      "estado": "Ciudad de México",
+      "latitud": 19.4333,
+      "longitud": -99.1906
+    }
+  },
+  {
+    "model": "catalogo.ubicacion",
+    "pk": 5,
+    "fields": {
+      "clave": "lindavista",
+      "nombre": "Lindavista",
+      "estado": "Ciudad de México",
+      "latitud": 19.489,
+      "longitud": -99.13
+    }
+  },
+  {
+    "model": "catalogo.ubicacion",
+    "pk": 6,
+    "fields": {
+      "clave": "coyoacan",
+      "nombre": "Coyoacán",
+      "estado": "Ciudad de México",
+      "latitud": 19.35,
+      "longitud": -99.162
+    }
+  },
+  {
+    "model": "catalogo.ubicacion",
+    "pk": 7,
+    "fields": {
+      "clave": "azcapotzalco",
+      "nombre": "Azcapotzalco",
+      "estado": "Ciudad de México",
+      "latitud": 19.4869,
+      "longitud": -99.184
+    }
+  },
+  {
+    "model": "catalogo.ubicacion",
+    "pk": 8,
+    "fields": {
+      "clave": "iztapalapa",
+      "nombre": "Iztapalapa",
+      "estado": "Ciudad de México",
+      "latitud": 19.3574,
+      "longitud": -99.0926
+    }
+  },
+  {
+    "model": "catalogo.ubicacion",
+    "pk": 9,
+    "fields": {
+      "clave": "santa_fe",
+      "nombre": "Santa Fe",
+      "estado": "Ciudad de México",
+      "latitud": 19.3593,
+      "longitud": -99.2597
+    }
+  },
+  {
+    "model": "catalogo.ubicacion",
+    "pk": 10,
+    "fields": {
+      "clave": "tlalpan",
+      "nombre": "Tlalpan",
+      "estado": "Ciudad de México",
+      "latitud": 19.29,
+      "longitud": -99.17
+    }
+  },
+  {
+    "model": "catalogo.ubicacion",
+    "pk": 11,
+    "fields": {
+      "clave": "xochimilco",
+      "nombre": "Xochimilco",
+      "estado": "Ciudad de México",
+      "latitud": 19.2572,
+      "longitud": -99.1031
+    }
+  },
+  {
+    "model": "catalogo.ubicacion",
+    "pk": 12,
+    "fields": {
+      "clave": "naucalpan",
+      "nombre": "Naucalpan",
+      "estado": "Estado de México",
+      "latitud": 19.4785,
+      "longitud": -99.2396
+    }
+  },
+  {
+    "model": "catalogo.ubicacion",
+    "pk": 13,
+    "fields": {
+      "clave": "ecatepec",
+      "nombre": "Ecatepec",
+      "estado": "Estado de México",
+      "latitud": 19.601,
+      "longitud": -99.05
+    }
+  },
+  {
+    "model": "catalogo.ubicacion",
+    "pk": 14,
+    "fields": {
+      "clave": "texcoco",
+      "nombre": "Texcoco",
+      "estado": "Estado de México",
+      "latitud": 19.511,
+      "longitud": -98.883
+    }
+  },
+  {
+    "model": "catalogo.ubicacion",
+    "pk": 15,
+    "fields": {
+      "clave": "toluca",
+      "nombre": "Toluca",
+      "estado": "Estado de México",
+      "latitud": 19.2826,
+      "longitud": -99.6557
+    }
+  },
+  {
+    "model": "catalogo.ubicacion",
+    "pk": 16,
+    "fields": {
+      "clave": "cuernavaca",
+      "nombre": "Cuernavaca",
+      "estado": "Morelos",
+      "latitud": 18.9242,
+      "longitud": -99.2216
+    }
+  },
+  {
+    "model": "catalogo.ubicacion",
+    "pk": 17,
+    "fields": {
+      "clave": "pachuca",
+      "nombre": "Pachuca",
+      "estado": "Hidalgo",
+      "latitud": 20.1011,
+      "longitud": -98.7591
+    }
+  },
+  {
+    "model": "catalogo.ubicacion",
+    "pk": 18,
+    "fields": {
+      "clave": "puebla",
+      "nombre": "Puebla",
+      "estado": "Puebla",
+      "latitud": 19.0414,
+      "longitud": -98.2063
+    }
+  },
+  {
+    "model": "catalogo.ubicacion",
+    "pk": 19,
+    "fields": {
+      "clave": "queretaro",
+      "nombre": "Querétaro",
+      "estado": "Querétaro",
+      "latitud": 20.5888,
+      "longitud": -100.3899
+    }
   }
 ]
