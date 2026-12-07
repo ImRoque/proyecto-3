@@ -6,7 +6,7 @@
 
 ## Estado actual (Etapa 10, Hito C)
 
-La app abre con una **navegación inferior** de cinco pestañas:
+La app abre con una **navegación inferior flotante** de cuatro pestañas:
 
 - **Catálogo:** lista los medios de entrega de `GET /api/catalogo/medios/` con un campo de
   búsqueda (`?q=`, máximo 100 caracteres) que consulta al escribir, después de 400 ms sin
@@ -26,8 +26,13 @@ La app abre con una **navegación inferior** de cinco pestañas:
   caracteres, ni otro mensaje mientras espera la respuesta. Si un servicio que usa el
   asistente está caído, el servidor responde `200` con un texto que lo avisa y la app lo
   muestra como cualquier respuesta.
-- **Estado:** la pantalla de la Etapa 4, que consulta `GET /api/<servicio>/health/` de los
-  4 servicios y muestra cada uno como *Conectado* o *No disponible*.
+
+La tienda se llama **Velox**. Las fotos de los productos van en `assets/productos/` con el SKU
+como nombre (por ejemplo `ELE-001.jpg`).
+
+Hay dos diseños (`utils/diseno.dart`): **web**, con ventana de 900 px o más en navegador o
+escritorio (navegación arriba, categorías a un lado y detalle de producto en ventana flotante), y
+**móvil**, en teléfonos y ventanas angostas (barra flotante abajo y detalle a pantalla completa).
 
 ## Estructura de `lib/`
 
@@ -41,10 +46,11 @@ La app abre con una **navegación inferior** de cinco pestañas:
 | `models/mensaje_chat.dart` | `RespuestaAsistente` (`intencion`, `respuesta`) y `MensajeChat` (burbuja del usuario o del asistente). |
 | `services/aviso_error.dart` | `AvisoError.de(error, funcion:)`: título, mensaje y si conviene reintentar. Lo usan todas las pantallas, así que web y Android muestran lo mismo. |
 | `services/idempotencia.dart` | Genera el UUID v4 de `Idempotency-Key` con `Random.secure()`. |
-| `screens/inicio_screen.dart` | Navegación inferior (Catálogo, Enviar, Rastrear, Asistente y Estado). |
+| `screens/inicio_screen.dart` | Secciones Tienda, Carrito, Rastrear y Asistente. |
 | `screens/catalogo_screen.dart` | Catálogo con búsqueda. |
 | `screens/medio_detalle_screen.dart` | Detalle de un medio de entrega. |
-| `screens/estado_screen.dart` | Pantalla de estado de los servicios. |
+| `widgets/barra_flotante.dart` | Navegación inferior flotante. |
+| `utils/imagenes_productos.dart` | Busca la foto de cada producto en `assets/productos/`. |
 | `screens/nuevo_envio_screen.dart` | Formulario de nuevo envío. |
 | `screens/confirmacion_screen.dart` | Envío registrado: folio, costo y accesos a rastrear o a un envío nuevo. |
 | `screens/rastreo_screen.dart` | Consulta por folio y `LineaEstados`. |

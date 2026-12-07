@@ -18,21 +18,53 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description" content="Velox: tienda en línea con envíos.">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="proyecto3">
+  <meta name="apple-mobile-web-app-title" content="Velox">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
-  <link rel="icon" type="image/png" href="favicon.png"/>
+  <link rel="icon" type="image/png" href="favicon.png?v=velox"/>
 
-  <title>proyecto3</title>
+  <title>Velox</title>
   <link rel="manifest" href="manifest.json">
+
+  <style>
+    body { margin: 0; background: #F5F3EF; }
+    /* Quita la barra azul que Flutter pone arriba mientras carga en desarrollo. */
+    .flutter-loader { display: none !important; }
+    #velox-carga {
+      position: fixed; inset: 0; z-index: 10; display: flex;
+      align-items: center; justify-content: center;
+      background: #F5F3EF; transition: opacity .3s;
+    }
+    #velox-carga svg { width: 88px; height: 88px; animation: velox-latido 1.6s ease-in-out infinite; }
+    @keyframes velox-latido {
+      0%, 100% { opacity: .3; transform: scale(.88); }
+      50% { opacity: 1; transform: scale(1); }
+    }
+  </style>
 </head>
 <body>
+  <!-- Logo mientras carga la app; se quita con el primer cuadro de Flutter. -->
+  <div id="velox-carga" role="status" aria-label="Cargando">
+    <svg viewBox="0 0 100 100" stroke-linecap="round">
+      <rect width="100" height="100" rx="24" fill="#1C1C1E"/>
+      <path d="M13 37H24M19 50H28" stroke="#B89B72" stroke-width="5"/>
+      <path d="M38 31L54 71" stroke="#FFFFFF" stroke-width="12"/>
+      <path d="M54 71L78 27" stroke="#B89B72" stroke-width="12"/>
+    </svg>
+  </div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var carga = document.getElementById('velox-carga');
+      carga.style.opacity = '0';
+      setTimeout(function () { carga.remove(); }, 300);
+    });
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader

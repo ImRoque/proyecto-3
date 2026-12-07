@@ -3,7 +3,10 @@ import 'package:flutter/services.dart';
 
 import '../models/pedido.dart';
 import '../services/api_client.dart';
+import '../utils/diseno.dart';
 import '../utils/formato.dart';
+import '../widgets/encabezado_movil.dart';
+import '../widgets/encabezado_web.dart';
 import 'rastreo_screen.dart';
 
 /// Pedido registrado: muestra el folio para que el cliente lo guarde.
@@ -17,9 +20,15 @@ class ConfirmacionScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Pedido registrado')),
+      appBar: esDisenoWeb(context)
+          ? const EncabezadoWeb(volver: 'Seguir comprando')
+          : const EncabezadoMovil(),
       body: ListView(
-        padding: const EdgeInsets.all(24),
+        // En pantallas anchas el contenido queda centrado en una columna.
+        padding: EdgeInsets.symmetric(
+          horizontal: ((MediaQuery.sizeOf(context).width - 720) / 2).clamp(24, double.infinity),
+          vertical: 24,
+        ),
         children: [
           Icon(Icons.check_circle, size: 64, color: tema.colorScheme.primary),
           const SizedBox(height: 12),
@@ -36,8 +45,9 @@ class ConfirmacionScreen extends StatelessWidget {
               onPressed: () async {
                 await Clipboard.setData(ClipboardData(text: pedido.folio));
                 if (!context.mounted) return;
-                ScaffoldMessenger.of(context)
-                    .showSnackBar(const SnackBar(content: Text('Folio copiado'), duration: duracionAviso));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Folio copiado'), duration: duracionAviso),
+                );
               },
               icon: const Icon(Icons.copy),
               label: const Text('Copiar folio'),
@@ -79,11 +89,6 @@ class ConfirmacionScreen extends StatelessWidget {
                   leading: const Icon(Icons.place_outlined),
                   title: const Text('Destino'),
                   subtitle: Text(pedido.destino),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.speed),
-                  title: const Text('Tipo de servicio'),
-                  trailing: Text(pedido.tipoServicio),
                 ),
                 ListTile(
                   leading: const Icon(Icons.scale),

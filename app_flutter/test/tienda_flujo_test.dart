@@ -34,7 +34,6 @@ void main() {
         MaterialApp(
           home: InicioScreen(
             api: ApiClient(baseUrl: 'http://gw', cliente: gatewayFalso(peticiones, pedido: pedido)),
-            apiUrl: 'http://gw',
           ),
         ),
       );
@@ -43,7 +42,7 @@ void main() {
       // 1. Agrega un producto desde la tienda.
       await tester.tap(find.byKey(const Key('agregar_ELE-002')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Carrito').last);
+      await tester.tap(find.byKey(const Key('nav_Carrito')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('cantidad_ELE-002')), findsOneWidget);
 
@@ -54,7 +53,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.textContaining('Roma Norte').last);
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('calcular_envio')));
+      // Sin calle y número todavía no se puede continuar.
+      final boton = find.byKey(const Key('calcular_envio'));
+      expect(tester.widget<ButtonStyleButton>(boton).enabled, isFalse);
+      await tester.enterText(find.byKey(const Key('direccion')), 'Av. Siempre Viva 12');
+      await tester.pump();
+      await tester.tap(boton);
       await tester.pumpAndSettle();
 
       final paquete = peticiones.firstWhere((p) => p.url.path == '/api/catalogo/paquete/');
@@ -70,7 +74,7 @@ void main() {
         'dimensiones_cm': {'largo': 30.0, 'ancho': 20.0, 'alto': 15.0},
       });
 
-      // 3. Recomendación: medio elegido, corrección por reglas, ranking y pasos.
+      // 3. Recomendación: medio definitivo, corrección por reglas y porcentajes.
       expect(find.text('Recomendación de envío'), findsOneWidget);
       expect(find.byKey(const Key('medio_recomendado')), findsOneWidget);
       expect(
@@ -78,20 +82,20 @@ void main() {
         'Motocicleta',
       );
       expect(find.byKey(const Key('aviso_corregido')), findsOneWidget);
-      expect(find.text('Descartado · R1'), findsOneWidget);
-      expect(find.text('Elegido'), findsOneWidget);
-      expect(find.text('Apto'), findsNWidgets(2));
+      expect(find.text('Elegido'), findsNothing);
+      // El ranking solo muestra porcentajes, sin reglas ni opciones para elegir.
+      expect(find.textContaining('Descartado'), findsNothing);
       expect(
         find.descendant(
           of: find.byKey(const Key('ranking_dron')),
-          matching: find.textContaining('Peso máximo: El dron no lleva más de 2 kg'),
+          matching: find.textContaining('Peso máximo'),
         ),
-        findsOneWidget,
+        findsNothing,
       );
-      expect(find.textContaining('Paso '), findsNothing);
-      // El dron fue descartado: no se puede elegir.
-      expect(find.byKey(const Key('medio_dron')), findsNothing);
-      expect(find.byKey(const Key('medio_motocicleta')), findsOneWidget);
+      expect(find.byType(Radio<String>), findsNothing);
+      expect(find.byType(SegmentedButton<String>), findsNothing);
+      expect(find.byType(Switch), findsNothing);
+      expect(find.textContaining('Sin corrección'), findsNothing);
 
       // 4. Confirma el pedido con productos y ubicación.
       await tester.ensureVisible(find.byKey(const Key('confirmar_pedido')));
@@ -102,8 +106,11 @@ void main() {
       final cuerpo = jsonDecode(registro.body) as Map<String, dynamic>;
       expect(cuerpo['productos'], [{'sku': 'ELE-002', 'cantidad': 1}]);
       expect(cuerpo['ubicacion'], 'roma');
+      expect(cuerpo['direccion'], 'Av. Siempre Viva 12');
       expect(cuerpo['medio'], 'motocicleta');
       expect(cuerpo['tipo_servicio'], 'estandar');
+      expect(cuerpo['seguro'], isFalse);
+      expect(cuerpo['urgente'], isFalse);
       expect(cuerpo.containsKey('peso_kg'), isFalse);
       expect(cuerpo['recomendacion'], {
         'medio_modelo': 'dron',

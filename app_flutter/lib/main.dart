@@ -17,10 +17,10 @@ class ProyectoApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Tienda y envíos',
+      title: 'Velox',
       debugShowCheckedModeBanner: false,
       theme: crearTema(),
-      home: InicioScreen(api: api, apiUrl: apiUrl),
+      home: InicioScreen(api: api),
     );
   }
 }

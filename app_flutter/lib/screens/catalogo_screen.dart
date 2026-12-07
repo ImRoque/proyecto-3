@@ -7,7 +7,11 @@ import '../services/api_client.dart';
 import '../services/aviso_error.dart';
 import '../services/carrito.dart';
 import '../tema.dart';
+import '../utils/diseno.dart';
 import '../utils/formato.dart';
+import '../utils/imagenes_productos.dart';
+import '../widgets/encabezado_movil.dart';
+import '../widgets/logo_velox.dart';
 import 'producto_detalle_screen.dart';
 
 /// Máximo de caracteres de búsqueda que acepta el servidor (docs/api.md).
@@ -118,17 +122,28 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
 
   Future<void> _abrirFiltros() async {
     final resultado = _resultado;
-    final nuevos = await showModalBottomSheet<FiltrosProductos>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => _PanelFiltros(
-        filtros: _filtros,
-        marcas: resultado?.marcas ?? const [],
-        precioMin: resultado?.precioMin,
-        precioMax: resultado?.precioMax,
-      ),
+    final panel = _PanelFiltros(
+      filtros: _filtros,
+      marcas: resultado?.marcas ?? const [],
+      precioMin: resultado?.precioMin,
+      precioMax: resultado?.precioMax,
     );
+    final nuevos = esDisenoWeb(context)
+        ? await showDialog<FiltrosProductos>(
+            context: context,
+            builder: (_) => Dialog(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: Padding(padding: const EdgeInsets.only(top: 20), child: panel),
+              ),
+            ),
+          )
+        : await showModalBottomSheet<FiltrosProductos>(
+            context: context,
+            isScrollControlled: true,
+            showDragHandle: true,
+            builder: (_) => panel,
+          );
     if (nuevos != null) _aplicar(nuevos);
   }
 
@@ -139,6 +154,7 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
     mensajero.hideCurrentSnackBar();
     mensajero.showSnackBar(
       SnackBar(
+        width: esDisenoWeb(context) ? 460 : null,
         duration: duracionAviso,
         persist: false,
         content: Text(
@@ -154,6 +170,16 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
   }
 
   void _abrirDetalle(Producto producto) {
+    if (esDisenoWeb(context)) {
+      mostrarProductoFlotante(
+        context,
+        api: widget.api,
+        producto: producto,
+        carrito: widget.carrito,
+        alVerCarrito: widget.alVerCarrito,
+      );
+      return;
+    }
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => ProductoDetalleScreen(
@@ -166,97 +192,131 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
     );
   }
 
-  /// Portada: sin búsqueda, categoría ni filtros. Muestra banner y beneficios.
+  /// Portada: sin búsqueda, categoría ni filtros.
   bool get _esPortada =>
       _filtros.q.trim().isEmpty && _filtros.categoria == null && _filtros.activos == 0;
 
   @override
   Widget build(BuildContext context) {
+    final web = esDisenoWeb(context);
     return Scaffold(
-      body: Column(
-        children: [
-          _encabezado(context),
-          if (_cargando)
-            const LinearProgressIndicator(minHeight: 2)
-          else
-            const SizedBox(height: 2),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: _recargar,
-              color: Paleta.grafito,
-              child: CustomScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                slivers: [
-                  if (_esPortada) ...[
-                    const SliverToBoxAdapter(child: _BannerPortada()),
-                    const SliverToBoxAdapter(child: _Beneficios()),
-                  ],
-                  SliverToBoxAdapter(child: _barraCategorias(context)),
-                  SliverToBoxAdapter(child: _barraHerramientas(context)),
-                  ..._contenido(context),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
+      appBar: web ? null : _encabezadoMovil(),
+      body: web ? _disenoWeb(context) : _disenoMovil(context),
     );
   }
 
-  /// Encabezado oscuro con marca, buscador y carrito.
-  Widget _encabezado(BuildContext context) {
-    return Material(
-      color: Paleta.grafito,
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const _Marca(),
-                  const SizedBox(width: 14),
-                  Expanded(child: _buscador()),
-                  ListenableBuilder(
-                    listenable: widget.carrito,
-                    builder: (context, _) => IconButton(
-                      tooltip: 'Carrito',
-                      color: Colors.white,
-                      onPressed: widget.alVerCarrito,
-                      icon: Badge(
-                        isLabelVisible: widget.carrito.piezas > 0,
-                        label: Text('${widget.carrito.piezas}'),
-                        child: const Icon(Icons.shopping_bag_outlined),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              const Row(
-                children: [
-                  Icon(Icons.place_outlined, size: 16, color: Colors.white70),
-                  SizedBox(width: 4),
-                  Expanded(
-                    child: Text(
-                      'Envíos en la ciudad · elegimos el mejor medio para tu paquete',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: Colors.white70, fontSize: 12),
-                    ),
-                  ),
-                ],
-              ),
-            ],
+  /// Marca, buscador y carrito en la barra negra.
+  PreferredSizeWidget _encabezadoMovil() {
+    return EncabezadoMovil(
+      buscador: _buscador(),
+      accion: ListenableBuilder(
+        listenable: widget.carrito,
+        builder: (context, _) => IconButton(
+          tooltip: 'Carrito',
+          color: Colors.white,
+          onPressed: widget.alVerCarrito,
+          icon: Badge(
+            isLabelVisible: widget.carrito.piezas > 0,
+            label: Text('${widget.carrito.piezas}'),
+            child: const Icon(Icons.shopping_bag_outlined),
           ),
         ),
       ),
     );
   }
 
-  Widget _buscador() {
+  Widget _disenoMovil(BuildContext context) {
+    return Column(
+      children: [
+        Expanded(
+          child: _listado([
+            SliverToBoxAdapter(child: _barraCategorias(context)),
+            SliverToBoxAdapter(child: _barraHerramientas(context)),
+            ..._contenido(context),
+          ]),
+        ),
+      ],
+    );
+  }
+
+  /// Categorías en una columna lateral; buscador, herramientas y productos a la derecha.
+  Widget _disenoWeb(BuildContext context) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1200),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(width: 240, child: _menuCategorias(context)),
+            Expanded(
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+                    child: _buscador(borde: Paleta.borde),
+                  ),
+                  _barraHerramientas(context),
+                  Expanded(child: _listado(_contenido(context))),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _listado(List<Widget> slivers) {
+    return Stack(
+      children: [
+        RefreshIndicator(
+          onRefresh: _recargar,
+          color: Paleta.grafito,
+          child: CustomScrollView(physics: const AlwaysScrollableScrollPhysics(), slivers: slivers),
+        ),
+        // Al buscar o filtrar con productos a la vista, el logo late sobre la lista.
+        if (_cargando && _resultado != null)
+          const Positioned(top: 8, left: 0, right: 0, child: CargandoVelox(tamano: 36)),
+      ],
+    );
+  }
+
+  Widget _menuCategorias(BuildContext context) {
+    Widget opcion(String nombre, IconData icono, String? clave) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 2),
+        child: ListTile(
+          dense: true,
+          selected: _filtros.categoria == clave,
+          selectedTileColor: Paleta.arenaClara,
+          shape: const StadiumBorder(),
+          leading: Icon(icono, size: 20),
+          title: Text(nombre),
+          // Al cambiar de categoría la marca elegida puede no existir en la nueva.
+          onTap: () => _aplicar(_filtros.copyWith(categoria: () => clave, marca: () => null)),
+        ),
+      );
+    }
+
+    return Material(
+      type: MaterialType.transparency,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 24, 0, 24),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            child: Text('Categorías', style: Theme.of(context).textTheme.titleMedium),
+          ),
+          opcion('Todo', Icons.grid_view_outlined, null),
+          for (final categoria in _categorias ?? const <Categoria>[])
+            opcion(categoria.nombre, iconoCategoria(categoria.clave), categoria.clave),
+        ],
+      ),
+    );
+  }
+
+  Widget _buscador({Color? borde}) {
+    final lado = borde == null ? BorderSide.none : BorderSide(color: borde);
     return SizedBox(
       height: 42,
       child: TextField(
@@ -275,13 +335,10 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
           prefixIcon: const Icon(Icons.search, color: Paleta.textoSuave),
           counterText: '',
           contentPadding: EdgeInsets.zero,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(6),
-            borderSide: BorderSide.none,
-          ),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: lado),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(6),
-            borderSide: BorderSide.none,
+            borderSide: lado,
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(6),
@@ -319,9 +376,8 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
                 child: ChoiceChip(
                   label: const Text('Todo'),
                   selected: _filtros.categoria == null,
-                  onSelected: (_) => _aplicar(
-                    _filtros.copyWith(categoria: () => null, marca: () => null),
-                  ),
+                  onSelected: (_) =>
+                      _aplicar(_filtros.copyWith(categoria: () => null, marca: () => null)),
                 ),
               ),
               for (final categoria in categorias)
@@ -435,12 +491,7 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
       ];
     }
     if (resultado == null) {
-      return const [
-        SliverFillRemaining(
-          hasScrollBody: false,
-          child: Center(child: CircularProgressIndicator(color: Paleta.grafito)),
-        ),
-      ];
+      return const [SliverFillRemaining(hasScrollBody: false, child: CargandoVelox())];
     }
     if (resultado.productos.isEmpty) {
       return [
@@ -463,7 +514,7 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
     }
     return [
       SliverPadding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: EdgeInsets.fromLTRB(16, 8, 16, 24 + MediaQuery.paddingOf(context).bottom),
         sliver: SliverGrid.builder(
           gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
             maxCrossAxisExtent: 240,
@@ -486,29 +537,6 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
   }
 }
 
-/// Nombre de la tienda en el encabezado.
-class _Marca extends StatelessWidget {
-  const _Marca();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(text: 'tienda'),
-          TextSpan(text: '.', style: TextStyle(color: Paleta.arena)),
-        ],
-      ),
-      style: TextStyle(
-        color: Colors.white,
-        fontSize: 20,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -0.5,
-      ),
-    );
-  }
-}
-
 /// Título de una sección de la portada.
 class _TituloSeccion extends StatelessWidget {
   const _TituloSeccion(this.texto);
@@ -524,231 +552,39 @@ class _TituloSeccion extends StatelessWidget {
   }
 }
 
-/// Banner deslizable de la portada.
-class _BannerPortada extends StatefulWidget {
-  const _BannerPortada();
-
-  @override
-  State<_BannerPortada> createState() => _BannerPortadaState();
-}
-
-class _BannerPortadaState extends State<_BannerPortada> {
-  static const _diapositivas = [
-    (
-      'Lo que necesitas, entregado mejor',
-      'Calculamos el medio de envío ideal según el peso y la distancia de tu pedido.',
-      Icons.local_shipping_outlined,
-    ),
-    (
-      'Entregas rápidas en dron',
-      'Paquetes ligeros llegan por aire cuando el clima y la distancia lo permiten.',
-      Icons.flight_outlined,
-    ),
-    (
-      'Sigue tu pedido en todo momento',
-      'Consulta el estado de tu envío con el folio de tu compra.',
-      Icons.travel_explore_outlined,
-    ),
-  ];
-
-  final _controlador = PageController();
-  int _pagina = 0;
-
-  @override
-  void dispose() {
-    _controlador.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: SizedBox(
-          height: 150,
-          child: Stack(
-            children: [
-              PageView(
-                controller: _controlador,
-                onPageChanged: (i) => setState(() => _pagina = i),
-                children: [
-                  for (final (titulo, texto, icono) in _diapositivas)
-                    _Diapositiva(titulo: titulo, texto: texto, icono: icono),
-                ],
-              ),
-              Positioned(
-                left: 20,
-                bottom: 12,
-                child: Row(
-                  children: [
-                    for (var i = 0; i < _diapositivas.length; i++)
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        margin: const EdgeInsets.only(right: 6),
-                        width: i == _pagina ? 18 : 6,
-                        height: 6,
-                        decoration: BoxDecoration(
-                          color: i == _pagina ? Paleta.arena : Colors.white38,
-                          borderRadius: BorderRadius.circular(3),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Diapositiva extends StatelessWidget {
-  const _Diapositiva({required this.titulo, required this.texto, required this.icono});
-
-  final String titulo;
-  final String texto;
-  final IconData icono;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Paleta.grafitoSuave, Paleta.grafito],
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 18, 16, 30),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    titulo,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      height: 1.2,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    texto,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.3),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: Paleta.arena.withValues(alpha: 0.6)),
-              ),
-              child: Icon(icono, color: Paleta.arena, size: 30),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Tarjetas pequeñas con los beneficios de comprar en la tienda.
-class _Beneficios extends StatelessWidget {
-  const _Beneficios();
-
-  static const _elementos = [
-    (Icons.route_outlined, 'Envío inteligente', 'El mejor medio para tu paquete'),
-    (Icons.verified_outlined, 'Compra segura', 'Confirmación con folio'),
-    (Icons.support_agent_outlined, 'Asistente', 'Resuelve tus dudas al instante'),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-    return SizedBox(
-      height: 84,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-        itemCount: _elementos.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 10),
-        itemBuilder: (context, i) {
-          final (icono, titulo, texto) = _elementos[i];
-          return Container(
-            width: 220,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              color: Paleta.superficie,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: Paleta.borde),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: const BoxDecoration(
-                    color: Paleta.arenaClara,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(icono, size: 20, color: Paleta.grafito),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        titulo,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: tema.textTheme.labelLarge,
-                      ),
-                      Text(
-                        texto,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: tema.textTheme.bodySmall?.copyWith(color: Paleta.textoSuave),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-/// "Imagen" del producto: el icono de su categoría sobre un fondo neutro.
+/// Foto del producto (`assets/productos/<SKU>`). Mientras no exista, muestra el icono de su
+/// categoría sobre un fondo neutro.
 class ImagenProducto extends StatelessWidget {
-  const ImagenProducto({super.key, required this.categoria, this.tamano = 56});
+  const ImagenProducto({super.key, required this.sku, required this.categoria, this.tamano = 56});
 
+  final String sku;
   final String categoria;
   final double tamano;
 
   @override
   Widget build(BuildContext context) {
+    final paquete = DefaultAssetBundle.of(context);
+    return FutureBuilder<Map<String, String>>(
+      future: imagenesProductos(paquete),
+      builder: (context, indice) {
+        final ruta = indice.data?[sku];
+        if (ruta == null) return _icono();
+        return ColoredBox(
+          color: Colors.white,
+          child: Image.asset(
+            ruta,
+            bundle: paquete,
+            fit: BoxFit.contain,
+            width: double.infinity,
+            height: double.infinity,
+            errorBuilder: (_, _, _) => _icono(),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _icono() {
     final color = colorCategoria(categoria);
     return Container(
       color: const Color(0xFFF8F6F2),
@@ -756,10 +592,7 @@ class ImagenProducto extends StatelessWidget {
       child: Container(
         width: tamano * 1.7,
         height: tamano * 1.7,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: color.withValues(alpha: 0.08),
-        ),
+        decoration: BoxDecoration(shape: BoxShape.circle, color: color.withValues(alpha: 0.08)),
         child: Icon(iconoCategoria(categoria), size: tamano, color: color),
       ),
     );
@@ -828,7 +661,14 @@ class TarjetaProducto extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(height: 125, child: ImagenProducto(categoria: producto.categoriaClave, tamano: 42)),
+            SizedBox(
+              height: 125,
+              child: ImagenProducto(
+                sku: producto.sku,
+                categoria: producto.categoriaClave,
+                tamano: 42,
+              ),
+            ),
             const Divider(),
             Expanded(
               child: Padding(

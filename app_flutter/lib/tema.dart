@@ -141,25 +141,6 @@ ThemeData crearTema() {
         borderSide: const BorderSide(color: Paleta.grafito, width: 1.4),
       ),
     ),
-    navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: Paleta.superficie,
-      surfaceTintColor: Colors.transparent,
-      indicatorColor: Paleta.arenaClara,
-      elevation: 0,
-      height: 68,
-      labelTextStyle: WidgetStateProperty.resolveWith(
-        (estados) => TextStyle(
-          fontSize: 12,
-          fontWeight: estados.contains(WidgetState.selected) ? FontWeight.w600 : FontWeight.w400,
-          color: estados.contains(WidgetState.selected) ? Paleta.grafito : Paleta.textoSuave,
-        ),
-      ),
-      iconTheme: WidgetStateProperty.resolveWith(
-        (estados) => IconThemeData(
-          color: estados.contains(WidgetState.selected) ? Paleta.grafito : Paleta.textoSuave,
-        ),
-      ),
-    ),
     badgeTheme: const BadgeThemeData(backgroundColor: Paleta.arena, textColor: Colors.white),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: Paleta.grafito,
