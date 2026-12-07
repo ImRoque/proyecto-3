@@ -4,7 +4,11 @@ import '../models/envio.dart';
 import '../services/api_client.dart';
 import '../services/aviso_error.dart';
 import '../services/carrito.dart';
+import '../utils/diseno.dart';
 import '../utils/formato.dart';
+import '../widgets/encabezado_movil.dart';
+import '../widgets/logo_velox.dart';
+import '../widgets/pagina_web.dart';
 import 'catalogo_screen.dart' show ImagenProducto;
 import 'recomendacion_screen.dart';
 
@@ -13,10 +17,15 @@ const int direccionMaxCaracteres = 150;
 
 /// Carrito y datos de entrega.
 ///
-/// El cliente solo elige su ubicación (y si quiere, escribe calle y número). El peso, las
+/// El cliente elige su ubicación y escribe su calle y número. El peso, las
 /// medidas y la distancia salen de los productos y de la ubicación.
 class CarritoScreen extends StatefulWidget {
-  const CarritoScreen({super.key, required this.api, required this.carrito, this.alSeguirComprando});
+  const CarritoScreen({
+    super.key,
+    required this.api,
+    required this.carrito,
+    this.alSeguirComprando,
+  });
 
   final ApiClient api;
   final Carrito carrito;
@@ -32,7 +41,6 @@ class _CarritoScreenState extends State<CarritoScreen> {
   List<Ubicacion>? _ubicaciones;
   AvisoError? _errorUbicaciones;
   String? _ubicacion;
-  bool _urgente = false;
 
   bool _calculando = false;
   AvisoError? _errorCalculo;
@@ -59,17 +67,19 @@ class _CarritoScreenState extends State<CarritoScreen> {
     }
   }
 
+  bool get _datosCompletos => _ubicacion != null && _direccion.text.trim().isNotEmpty;
+
   /// Arma el paquete con el catálogo y pide la recomendación.
   Future<void> _calcularEnvio() async {
     final ubicacion = _ubicacion;
-    if (ubicacion == null || _calculando) return;
+    if (ubicacion == null || !_datosCompletos || _calculando) return;
     setState(() {
       _calculando = true;
       _errorCalculo = null;
     });
     try {
       final paquete = await widget.api.armarPaquete(widget.carrito.articulos(), ubicacion);
-      final recomendacion = await widget.api.recomendar(paquete, urgente: _urgente);
+      final recomendacion = await widget.api.recomendar(paquete, urgente: false);
       if (!mounted) return;
       setState(() => _calculando = false);
       await Navigator.of(context).push(
@@ -80,14 +90,12 @@ class _CarritoScreenState extends State<CarritoScreen> {
             paquete: paquete,
             recomendacion: recomendacion,
             direccion: _direccion.text,
-            urgente: _urgente,
           ),
         ),
       );
     } on ApiException catch (e) {
       if (!mounted) return;
-      final funcion = e.codigoError == 'modelo_no_disponible' ||
-              (e.mensaje.contains('recomendar'))
+      final funcion = e.codigoError == 'modelo_no_disponible' || (e.mensaje.contains('recomendar'))
           ? 'El recomendador'
           : 'El cálculo del envío';
       setState(() {
@@ -99,13 +107,14 @@ class _CarritoScreenState extends State<CarritoScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final web = esDisenoWeb(context);
+    final cuerpo = ListenableBuilder(
+      listenable: widget.carrito,
+      builder: (context, _) => widget.carrito.vacio ? _carritoVacio(context) : _contenido(context),
+    );
     return Scaffold(
-      appBar: AppBar(title: const Text('Carrito')),
-      body: ListenableBuilder(
-        listenable: widget.carrito,
-        builder: (context, _) =>
-            widget.carrito.vacio ? _carritoVacio(context) : _contenido(context),
-      ),
+      appBar: web ? null : const EncabezadoMovil(),
+      body: web ? PaginaWeb(titulo: 'Carrito', anchoMaximo: 1100, child: cuerpo) : cuerpo,
     );
   }
 
@@ -116,7 +125,11 @@ class _CarritoScreenState extends State<CarritoScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.shopping_cart_outlined, size: 56, color: Theme.of(context).colorScheme.outline),
+            Icon(
+              Icons.shopping_cart_outlined,
+              size: 56,
+              color: Theme.of(context).colorScheme.outline,
+            ),
             const SizedBox(height: 12),
             Text('Tu carrito está vacío', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 4),
@@ -138,89 +151,99 @@ class _CarritoScreenState extends State<CarritoScreen> {
   Widget _contenido(BuildContext context) {
     final tema = Theme.of(context);
     final carrito = widget.carrito;
+    final resumen = <Widget>[
+      for (final item in carrito.items) _ItemCarrito(item: item, carrito: carrito),
+      const SizedBox(height: 8),
+      Card(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              _Fila(
+                'Productos (${carrito.piezas} ${carrito.piezas == 1 ? 'pieza' : 'piezas'})',
+                formatearPrecio(carrito.subtotal),
+              ),
+              const SizedBox(height: 4),
+              _Fila('Peso total', '${carrito.pesoKg.toStringAsFixed(2)} kg'),
+            ],
+          ),
+        ),
+      ),
+    ];
+    final envio = <Widget>[
+      Text('¿A dónde lo enviamos?', style: tema.textTheme.titleLarge),
+      const SizedBox(height: 12),
+      _selectorUbicacion(context),
+      const SizedBox(height: 12),
+      TextField(
+        key: const Key('direccion'),
+        controller: _direccion,
+        // Redibuja para habilitar el botón al escribir la dirección.
+        onChanged: (_) => setState(() {}),
+        maxLength: direccionMaxCaracteres,
+        enabled: !_calculando,
+        decoration: const InputDecoration(
+          labelText: 'Calle y número',
+          hintText: 'Ej. Av. Insurgentes Sur 1234, int. 5',
+          border: OutlineInputBorder(),
+        ),
+      ),
+      const SizedBox(height: 4),
+      if (_errorCalculo case final error?) ...[
+        const SizedBox(height: 8),
+        Card(
+          color: tema.colorScheme.errorContainer,
+          child: ListTile(
+            leading: Icon(Icons.error_outline, color: tema.colorScheme.onErrorContainer),
+            title: Text(error.titulo),
+            subtitle: Text(error.mensaje),
+            textColor: tema.colorScheme.onErrorContainer,
+          ),
+        ),
+      ],
+      const SizedBox(height: 16),
+      FilledButton.icon(
+        key: const Key('calcular_envio'),
+        onPressed: !_datosCompletos || _calculando ? null : _calcularEnvio,
+        icon: _calculando
+            ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+            : const Icon(Icons.auto_awesome),
+        label: Text(_calculando ? 'Calculando…' : 'Ver recomendación de envío'),
+      ),
+      if (!_datosCompletos)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+            'Elige tu ubicación y escribe tu calle y número para continuar.',
+            textAlign: TextAlign.center,
+            style: tema.textTheme.bodySmall,
+          ),
+        ),
+    ];
+    // En web: productos a la izquierda y datos de entrega a la derecha.
+    if (esDisenoWeb(context)) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: ListView(padding: const EdgeInsets.all(16), children: resumen),
+          ),
+          SizedBox(
+            width: 420,
+            child: ListView(padding: const EdgeInsets.all(16), children: envio),
+          ),
+        ],
+      );
+    }
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 720),
         child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            for (final item in carrito.items) _ItemCarrito(item: item, carrito: carrito),
-            const SizedBox(height: 8),
-            Card(
-              margin: EdgeInsets.zero,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  children: [
-                    _Fila('Productos (${carrito.piezas} ${carrito.piezas == 1 ? 'pieza' : 'piezas'})',
-                        formatearPrecio(carrito.subtotal)),
-                    const SizedBox(height: 4),
-                    _Fila('Peso total', '${carrito.pesoKg.toStringAsFixed(2)} kg'),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-            Text('¿A dónde lo enviamos?', style: tema.textTheme.titleLarge),
-            const SizedBox(height: 4),
-            Text(
-              'Solo necesitamos tu ubicación: el peso y las medidas ya vienen de cada producto.',
-              style: tema.textTheme.bodySmall,
-            ),
-            const SizedBox(height: 12),
-            _selectorUbicacion(context),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _direccion,
-              maxLength: direccionMaxCaracteres,
-              enabled: !_calculando,
-              decoration: const InputDecoration(
-                labelText: 'Calle y número (opcional)',
-                hintText: 'Ej. Av. Insurgentes Sur 1234, int. 5',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Lo necesito urgente'),
-              subtitle: const Text('El recomendador lo toma en cuenta al elegir el medio'),
-              value: _urgente,
-              onChanged: _calculando ? null : (v) => setState(() => _urgente = v),
-            ),
-            if (_errorCalculo case final error?) ...[
-              const SizedBox(height: 8),
-              Card(
-                color: tema.colorScheme.errorContainer,
-                child: ListTile(
-                  leading: Icon(Icons.error_outline, color: tema.colorScheme.onErrorContainer),
-                  title: Text(error.titulo),
-                  subtitle: Text(error.mensaje),
-                  textColor: tema.colorScheme.onErrorContainer,
-                ),
-              ),
-            ],
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              key: const Key('calcular_envio'),
-              onPressed: _ubicacion == null || _calculando ? null : _calcularEnvio,
-              icon: _calculando
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.auto_awesome),
-              label: Text(_calculando ? 'Calculando…' : 'Ver recomendación de envío'),
-            ),
-            if (_ubicacion == null)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  'Elige tu ubicación para continuar.',
-                  textAlign: TextAlign.center,
-                  style: tema.textTheme.bodySmall,
-                ),
-              ),
-          ],
+          padding:
+              const EdgeInsets.all(16) +
+              EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+          children: [...resumen, const SizedBox(height: 24), ...envio],
         ),
       ),
     );
@@ -243,7 +266,7 @@ class _CarritoScreenState extends State<CarritoScreen> {
       );
     }
     final ubicaciones = _ubicaciones;
-    if (ubicaciones == null) return const LinearProgressIndicator();
+    if (ubicaciones == null) return const CargandoVelox(tamano: 36);
     return DropdownButtonFormField<String>(
       key: const Key('ubicacion'),
       initialValue: _ubicacion,
@@ -286,7 +309,11 @@ class _ItemCarrito extends StatelessWidget {
           SizedBox(
             width: 80,
             height: 96,
-            child: ImagenProducto(categoria: producto.categoriaClave, tamano: 36),
+            child: ImagenProducto(
+              sku: producto.sku,
+              categoria: producto.categoriaClave,
+              tamano: 36,
+            ),
           ),
           Expanded(
             child: Padding(

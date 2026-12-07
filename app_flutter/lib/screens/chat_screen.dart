@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import '../models/mensaje_chat.dart';
 import '../services/api_client.dart';
 import '../services/aviso_error.dart';
+import '../utils/diseno.dart';
+import '../widgets/encabezado_movil.dart';
+import '../widgets/pagina_web.dart';
 
 /// Límite de `mensaje` en docs/api.md. El servidor también lo revisa.
 const int largoMaximoMensaje = 500;
@@ -106,16 +109,18 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final web = esDisenoWeb(context);
+    final cuerpo = Column(
+      children: [
+        Expanded(child: _conversacion(context)),
+        if (_error case final error?)
+          _AvisoError(aviso: error, alReintentar: error.reintentable ? _reintentar : null),
+        _campo(context),
+      ],
+    );
     return Scaffold(
-      appBar: AppBar(title: const Text('Asistente')),
-      body: Column(
-        children: [
-          Expanded(child: _conversacion(context)),
-          if (_error case final error?)
-            _AvisoError(aviso: error, alReintentar: error.reintentable ? _reintentar : null),
-          _campo(context),
-        ],
-      ),
+      appBar: web ? null : const EncabezadoMovil(),
+      body: web ? PaginaWeb(titulo: 'Asistente', child: cuerpo) : cuerpo,
     );
   }
 
@@ -184,7 +189,7 @@ class _Burbuja extends StatelessWidget {
     return Align(
       alignment: deUsuario ? Alignment.centerRight : Alignment.centerLeft,
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.8),
+        constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width.clamp(0, 760) * 0.8),
         child: Container(
           key: Key(deUsuario ? 'burbuja_usuario' : 'burbuja_asistente'),
           margin: const EdgeInsets.symmetric(vertical: 4),

@@ -6,6 +6,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:proyecto3/screens/rastreo_screen.dart';
 import 'package:proyecto3/services/api_client.dart';
+import 'package:proyecto3/widgets/esqueleto_pedido.dart';
+import 'package:proyecto3/widgets/logo_velox.dart';
 
 import 'datos_pedidos.dart';
 
@@ -42,9 +44,13 @@ void main() {
       }),
     );
 
+    // Antes de buscar se ve el esqueleto del resultado.
+    expect(find.byType(EsqueletoPedido), findsOneWidget);
+
     await _buscar(tester, 'pq-20261117-c3ju');
     await tester.pump();
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(CargandoVelox), findsOneWidget);
+    expect(find.byType(EsqueletoPedido), findsNothing);
     expect(pedida.path, '/api/pedidos/PQ-20261117-C3JU/');
 
     respuesta.complete(respuestaJson(resumenJson(estado: 'EN_CAMINO'), 200));

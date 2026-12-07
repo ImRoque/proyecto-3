@@ -31,7 +31,7 @@ enruta las solicitudes hacia cada microservicio.
 
 1. **Tienda**: catálogo de productos variados (electrónica, hogar, deportes, libros, ...)
    con búsqueda, categorías, filtros (marca, precio, peso, disponibilidad) y orden.
-2. **Carrito**: el cliente solo elige su **ubicación** (y opcionalmente calle y número). El
+2. **Carrito**: el cliente elige su **ubicación** y escribe su calle y número. El
    peso y las medidas salen de cada producto y la distancia de la ubicación
    (`POST /api/catalogo/paquete/`).
 3. **Recomendación**: `POST /api/recomendar/` devuelve el medio elegido, el **ranking** de

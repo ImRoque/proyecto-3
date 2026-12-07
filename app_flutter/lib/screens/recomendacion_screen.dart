@@ -8,17 +8,21 @@ import '../services/api_client.dart';
 import '../services/aviso_error.dart';
 import '../services/carrito.dart';
 import '../services/idempotencia.dart';
+import '../utils/diseno.dart';
 import '../utils/formato.dart';
+import '../widgets/encabezado_movil.dart';
+import '../widgets/encabezado_web.dart';
+import '../widgets/pagina_web.dart';
 import 'confirmacion_screen.dart';
 import '../tema.dart';
 
-/// Recargo del seguro (docs/api.md, "Cálculo del costo").
-const double recargoSeguro = 0.10;
+/// Todos los pedidos de la tienda salen con el mismo tipo de servicio y sin seguro.
+const String tipoServicioTienda = 'estandar';
 
 /// Recomendación del medio de envío y confirmación del pedido.
 ///
-/// Muestra lo que decidió el recomendador: el ranking del modelo y qué medios descartaron las
-/// reglas y por qué. Después el cliente confirma el pedido.
+/// El medio que decide el recomendador es el definitivo: el cliente solo ve las
+/// probabilidades y confirma (o no) su pedido.
 class RecomendacionScreen extends StatefulWidget {
   const RecomendacionScreen({
     super.key,
@@ -27,7 +31,6 @@ class RecomendacionScreen extends StatefulWidget {
     required this.paquete,
     required this.recomendacion,
     required this.direccion,
-    required this.urgente,
     this.generarClave = generarUuidV4,
   });
 
@@ -36,7 +39,6 @@ class RecomendacionScreen extends StatefulWidget {
   final Paquete paquete;
   final Recomendacion recomendacion;
   final String direccion;
-  final bool urgente;
   final String Function() generarClave;
 
   @override
@@ -44,10 +46,6 @@ class RecomendacionScreen extends StatefulWidget {
 }
 
 class _RecomendacionScreenState extends State<RecomendacionScreen> {
-  late String _medio = widget.recomendacion.medioFinal;
-  late String _tipoServicio = widget.urgente ? 'express' : 'estandar';
-  bool _seguro = false;
-
   /// Misma clave en cada reintento de este pedido, para no duplicarlo.
   late final String _idempotencyKey = widget.generarClave();
 
@@ -63,7 +61,7 @@ class _RecomendacionScreenState extends State<RecomendacionScreen> {
     _cargarTarifas();
   }
 
-  /// Tarifas del catálogo para mostrar el costo de cada opción antes de confirmar.
+  /// Tarifas del catálogo para mostrar el costo del envío antes de confirmar.
   Future<void> _cargarTarifas() async {
     try {
       final resultados = await Future.wait([
@@ -80,14 +78,13 @@ class _RecomendacionScreenState extends State<RecomendacionScreen> {
     }
   }
 
-  /// Mismo cálculo que el servidor: (base + por_km × km) × multiplicador, +10 % con seguro.
-  double? _costoEstimado(String medio) {
-    final datos = _medios?[medio];
-    final tipo = _tipos?.where((t) => t.clave == _tipoServicio).firstOrNull;
+  /// Mismo cálculo que el servidor: (base + por_km × km) × multiplicador.
+  double? get _costoEstimado {
+    final datos = _medios?[widget.recomendacion.medioFinal];
+    final tipo = _tipos?.where((t) => t.clave == tipoServicioTienda).firstOrNull;
     if (datos == null || tipo == null) return null;
-    var costo = (datos.costoBase + datos.costoPorKm * widget.paquete.distanciaKm) *
-        tipo.multiplicadorCosto;
-    if (_seguro) costo += costo * recargoSeguro;
+    final costo =
+        (datos.costoBase + datos.costoPorKm * widget.paquete.distanciaKm) * tipo.multiplicadorCosto;
     return (costo * 100).roundToDouble() / 100;
   }
 
@@ -103,10 +100,10 @@ class _RecomendacionScreenState extends State<RecomendacionScreen> {
           productos: [for (final a in widget.carrito.articulos()) a.toJson()],
           ubicacion: widget.paquete.destino.clave,
           direccion: widget.direccion,
-          urgente: widget.urgente,
-          seguro: _seguro,
-          medio: _medio,
-          tipoServicio: _tipoServicio,
+          urgente: false,
+          seguro: false,
+          medio: widget.recomendacion.medioFinal,
+          tipoServicio: tipoServicioTienda,
           recomendacion: widget.recomendacion.resumen(),
         ),
         idempotencyKey: _idempotencyKey,
@@ -130,30 +127,61 @@ class _RecomendacionScreenState extends State<RecomendacionScreen> {
   @override
   Widget build(BuildContext context) {
     final r = widget.recomendacion;
+    final web = esDisenoWeb(context);
+    final envio = <Widget>[
+      _ResumenPaquete(paquete: widget.paquete),
+      const SizedBox(height: 16),
+      _MedioRecomendado(recomendacion: r),
+      const SizedBox(height: 24),
+      const _Titulo(
+        icono: Icons.leaderboard,
+        texto: 'Ranking del recomendador',
+        ayuda: 'Probabilidad de cada medio según el modelo.',
+      ),
+      const SizedBox(height: 8),
+      for (final posicion in r.ranking) _FilaRanking(posicion: posicion),
+    ];
+    final confirmacion = <Widget>[
+      const _Titulo(icono: Icons.receipt_long, texto: 'Confirma tu pedido'),
+      const SizedBox(height: 8),
+      _resumenPedido(context),
+    ];
+
+    // En web: la recomendación a la izquierda y la confirmación siempre a la vista.
+    if (web) {
+      return Scaffold(
+        appBar: const EncabezadoWeb(volver: 'Volver al carrito'),
+        body: PaginaWeb(
+          titulo: 'Recomendación de envío',
+          anchoMaximo: 1100,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: ListView(padding: const EdgeInsets.all(16), children: envio),
+              ),
+              SizedBox(
+                width: 400,
+                child: ListView(padding: const EdgeInsets.all(16), children: confirmacion),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return Scaffold(
-      appBar: AppBar(title: const Text('Recomendación de envío')),
+      appBar: const EncabezadoMovil(),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              _ResumenPaquete(paquete: widget.paquete, urgente: widget.urgente),
-              const SizedBox(height: 16),
-              _MedioRecomendado(recomendacion: r),
+              Text('Recomendación de envío', style: Theme.of(context).textTheme.headlineSmall),
+              const SizedBox(height: 12),
+              ...envio,
               const SizedBox(height: 24),
-              const _Titulo(
-                icono: Icons.leaderboard,
-                texto: 'Ranking del recomendador',
-                ayuda: 'Orden de los medios según la probabilidad del modelo y el resultado de '
-                    'las reglas de negocio.',
-              ),
-              const SizedBox(height: 8),
-              for (final posicion in r.ranking) _FilaRanking(posicion: posicion),
-              const SizedBox(height: 24),
-              const _Titulo(icono: Icons.receipt_long, texto: 'Confirma tu pedido'),
-              const SizedBox(height: 8),
-              _opcionesPedido(context),
+              ...confirmacion,
             ],
           ),
         ),
@@ -161,72 +189,12 @@ class _RecomendacionScreenState extends State<RecomendacionScreen> {
     );
   }
 
-  Widget _opcionesPedido(BuildContext context) {
-    final tema = Theme.of(context);
-    final r = widget.recomendacion;
-    final tipos = _tipos;
-    final costo = _costoEstimado(_medio);
+  Widget _resumenPedido(BuildContext context) {
+    final costo = _costoEstimado;
     final error = _error;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Medio de entrega', style: tema.textTheme.titleSmall),
-        const SizedBox(height: 4),
-        RadioGroup<String>(
-          groupValue: _medio,
-          onChanged: (valor) {
-            if (!_enviando && valor != null) setState(() => _medio = valor);
-          },
-          child: Column(
-            children: [
-              for (final medio in r.aptos)
-                RadioListTile<String>(
-                  key: Key('medio_$medio'),
-                  value: medio,
-                  contentPadding: EdgeInsets.zero,
-                  secondary: Icon(iconoMedio(medio)),
-                  title: Text(
-                    medio == r.medioFinal ? '${nombreMedio(medio)} (recomendado)' : nombreMedio(medio),
-                  ),
-                  subtitle: _costoEstimado(medio) == null
-                      ? null
-                      : Text('Envío ${formatearPrecio(_costoEstimado(medio)!)}'),
-                ),
-            ],
-          ),
-        ),
-        if (r.aptos.length < r.ranking.length)
-          Text(
-            'Los medios descartados por las reglas no se pueden elegir.',
-            style: tema.textTheme.bodySmall,
-          ),
-        const SizedBox(height: 12),
-        if (tipos != null && tipos.isNotEmpty) ...[
-          Text('Tipo de servicio', style: tema.textTheme.titleSmall),
-          const SizedBox(height: 8),
-          SegmentedButton<String>(
-            segments: [
-              for (final tipo in tipos)
-                ButtonSegment(value: tipo.clave, label: Text(tipo.nombre), tooltip: tipo.descripcion),
-            ],
-            selected: {_tipoServicio},
-            onSelectionChanged: _enviando
-                ? null
-                : (seleccion) => setState(() => _tipoServicio = seleccion.first),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            tipos.where((t) => t.clave == _tipoServicio).firstOrNull?.descripcion ?? '',
-            style: tema.textTheme.bodySmall,
-          ),
-        ],
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Agregar seguro'),
-          subtitle: const Text('10 % del costo del envío'),
-          value: _seguro,
-          onChanged: _enviando ? null : (v) => setState(() => _seguro = v),
-        ),
         Card(
           margin: EdgeInsets.zero,
           child: Padding(
@@ -235,7 +203,10 @@ class _RecomendacionScreenState extends State<RecomendacionScreen> {
               children: [
                 _Fila('Productos', formatearPrecio(widget.paquete.subtotalProductos)),
                 const SizedBox(height: 4),
-                _Fila('Envío (${nombreMedio(_medio)})', costo == null ? 'Se calcula al confirmar' : formatearPrecio(costo)),
+                _Fila(
+                  'Envío (${nombreMedio(widget.recomendacion.medioFinal)})',
+                  costo == null ? 'Se calcula al confirmar' : formatearPrecio(costo),
+                ),
                 const Divider(height: 20),
                 _Fila(
                   'Total',
@@ -248,16 +219,16 @@ class _RecomendacionScreenState extends State<RecomendacionScreen> {
             ),
           ),
         ),
-        if (error != null) ...[
-          const SizedBox(height: 12),
-          _AvisoPedido(error: error),
-        ],
+        if (error != null) ...[const SizedBox(height: 12), _AvisoPedido(error: error)],
         const SizedBox(height: 16),
         FilledButton.icon(
           key: const Key('confirmar_pedido'),
           onPressed: _enviando ? null : _confirmar,
           icon: _enviando
-              ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+              ? const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
               : const Icon(Icons.check),
           label: Text(_enviando ? 'Registrando…' : 'Confirmar pedido'),
         ),
@@ -297,10 +268,9 @@ class _Titulo extends StatelessWidget {
 }
 
 class _ResumenPaquete extends StatelessWidget {
-  const _ResumenPaquete({required this.paquete, required this.urgente});
+  const _ResumenPaquete({required this.paquete});
 
   final Paquete paquete;
-  final bool urgente;
 
   @override
   Widget build(BuildContext context) {
@@ -333,7 +303,6 @@ class _ResumenPaquete extends StatelessWidget {
                     '${formatearNumero(d.alto)} cm',
                   ),
                   _Dato(Icons.route, '${formatearNumero(paquete.distanciaKm)} km'),
-                  _Dato(urgente ? Icons.bolt : Icons.schedule, urgente ? 'Urgente' : 'Sin prisa'),
                 ],
               ),
             ),
@@ -399,7 +368,9 @@ class _MedioRecomendado extends StatelessWidget {
                     children: [
                       Text(
                         'Medio recomendado',
-                        style: tema.textTheme.labelLarge?.copyWith(color: colores.onPrimaryContainer),
+                        style: tema.textTheme.labelLarge?.copyWith(
+                          color: colores.onPrimaryContainer,
+                        ),
                       ),
                       Text(
                         nombreMedio(r.medioFinal),
@@ -418,8 +389,8 @@ class _MedioRecomendado extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            if (r.corregidoPorReglas && descartado != null)
+            if (r.corregidoPorReglas && descartado != null) ...[
+              const SizedBox(height: 12),
               _Etiqueta(
                 key: const Key('aviso_corregido'),
                 icono: Icons.gavel,
@@ -428,14 +399,8 @@ class _MedioRecomendado extends StatelessWidget {
                     'Corregido por reglas: el modelo propuso ${nombreMedio(r.medioModelo)} '
                     '(${formatearPorcentaje(r.confianza)}), pero se descartó por '
                     '${descartado.codigo} · ${descartado.nombre}: ${descartado.detalle}.',
-              )
-            else
-              _Etiqueta(
-                icono: Icons.verified,
-                color: Paleta.salvia,
-                texto:
-                    'Sin corrección: es la primera opción del modelo y cumple todas las reglas.',
               ),
+            ],
           ],
         ),
       ),
@@ -481,19 +446,7 @@ class _FilaRanking extends StatelessWidget {
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     final p = posicion;
-    final descartado = p.descartadoPor;
-    final Color color;
-    final String estado;
-    if (p.elegido) {
-      color = Paleta.salvia;
-      estado = 'Elegido';
-    } else if (p.apto) {
-      color = tema.colorScheme.primary;
-      estado = 'Apto';
-    } else {
-      color = tema.colorScheme.error;
-      estado = 'Descartado · ${descartado!.codigo}';
-    }
+    final color = p.elegido ? Paleta.salvia : tema.colorScheme.outline;
     return Card(
       key: Key('ranking_${p.medio}'),
       margin: const EdgeInsets.only(bottom: 8),
@@ -503,62 +456,30 @@ class _FilaRanking extends StatelessWidget {
               side: BorderSide(color: color, width: 2),
             )
           : null,
-      child: ListTile(
-          leading: CircleAvatar(
-            backgroundColor: color.withValues(alpha: 0.12),
-            child: Text('${p.posicion}', style: TextStyle(color: color, fontWeight: FontWeight.bold)),
-          ),
-          title: Row(
-            children: [
-              Icon(iconoMedio(p.medio), size: 20),
-              const SizedBox(width: 6),
-              Expanded(child: Text(nombreMedio(p.medio), style: tema.textTheme.titleMedium)),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  estado,
-                  style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 12),
-                ),
-              ),
-            ],
-          ),
-          subtitle: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  Expanded(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                        value: p.confianza,
-                        minHeight: 8,
-                        color: color,
-                        backgroundColor: color.withValues(alpha: 0.12),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  SizedBox(
-                    width: 56,
-                    child: Text(formatearPorcentaje(p.confianza), textAlign: TextAlign.end),
-                  ),
-                ],
-              ),
-              if (descartado != null) ...[
-                const SizedBox(height: 4),
-                Text(
-                  '${descartado.nombre}: ${descartado.detalle}',
-                  style: TextStyle(color: tema.colorScheme.error),
-                ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Icon(iconoMedio(p.medio), size: 20),
+                const SizedBox(width: 8),
+                Expanded(child: Text(nombreMedio(p.medio), style: tema.textTheme.titleMedium)),
+                Text(formatearPorcentaje(p.confianza), style: tema.textTheme.titleMedium),
               ],
-            ],
-          ),
+            ),
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: p.confianza,
+                minHeight: 8,
+                color: color,
+                backgroundColor: color.withValues(alpha: 0.12),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

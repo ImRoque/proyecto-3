@@ -58,6 +58,10 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # Fotos de los productos, una por SKU (por ejemplo ELE-001.jpg).
+  assets:
+    - assets/productos/
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg
