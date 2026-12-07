@@ -85,8 +85,88 @@ def _fecha_limite(datos):
     return fecha
 
 
+CANTIDAD_MAX = 20
+PRODUCTOS_MAX = 30
+CAMPOS_RECOMENDACION = {
+    "medio_modelo": str, "medio_final": str, "confianza": (int, float),
+    "corregido_por_reglas": bool,
+}
+
+
+def _productos(datos):
+    productos = _obligatorio(datos, "productos")
+    if not isinstance(productos, list) or not productos:
+        raise datos_invalidos("productos debe ser una lista con al menos un producto")
+    if len(productos) > PRODUCTOS_MAX:
+        raise datos_invalidos(f"productos no puede tener más de {PRODUCTOS_MAX} elementos")
+    limpios = []
+    for posicion, item in enumerate(productos, 1):
+        if not isinstance(item, dict):
+            raise datos_invalidos(f"productos[{posicion}] debe ser un objeto con sku y cantidad")
+        sku = item.get("sku")
+        cantidad = item.get("cantidad")
+        if not isinstance(sku, str) or not sku.strip():
+            raise datos_invalidos(f"productos[{posicion}].sku debe ser un texto no vacío")
+        if (isinstance(cantidad, bool) or not isinstance(cantidad, int)
+                or not 1 <= cantidad <= CANTIDAD_MAX):
+            raise datos_invalidos(
+                f"productos[{posicion}].cantidad debe ser un entero entre 1 y {CANTIDAD_MAX}"
+            )
+        limpios.append({"sku": sku.strip().upper(), "cantidad": cantidad})
+    return limpios
+
+
+def _recomendacion(datos):
+    """Resumen opcional de la recomendación que vio el cliente; solo se guardan estos campos."""
+    valor = datos.get("recomendacion")
+    if valor is None:
+        return None
+    if not isinstance(valor, dict):
+        raise datos_invalidos("recomendacion debe ser un objeto")
+    limpio = {}
+    for campo, tipo in CAMPOS_RECOMENDACION.items():
+        if campo in valor:
+            dato = valor[campo]
+            if not isinstance(dato, tipo) or (tipo is not bool and isinstance(dato, bool)):
+                raise datos_invalidos(f"recomendacion.{campo} tiene un tipo inválido")
+            limpio[campo] = dato
+    return limpio
+
+
+def validar_pedido_con_productos(datos):
+    """Pedido de productos: el cliente solo manda qué compra y su ubicación.
+
+    Peso, medidas, distancia, origen y destino los calcula catalogo a partir de los productos
+    y la ubicación. fecha_limite es opcional: si falta, sale del tipo de servicio.
+    """
+    direccion = datos.get("direccion")
+    if direccion is not None:
+        if not isinstance(direccion, str):
+            raise datos_invalidos("direccion debe ser un texto")
+        direccion = direccion.strip()
+        if len(direccion) > TEXTO_MAX:
+            raise datos_invalidos(f"direccion no puede tener más de {TEXTO_MAX} caracteres")
+    return {
+        "productos": _productos(datos),
+        "ubicacion": _texto(datos, "ubicacion"),
+        "direccion": direccion or "",
+        "urgente": _booleano(datos, "urgente"),
+        "seguro": _booleano(datos, "seguro"),
+        "fecha_limite": _fecha_limite(datos) if datos.get("fecha_limite") is not None else None,
+        "medio": _texto(datos, "medio"),
+        "tipo_servicio": _texto(datos, "tipo_servicio"),
+        "recomendacion": _recomendacion(datos),
+    }
+
+
 def validar_pedido(datos):
-    """Valida el cuerpo del registro y devuelve los datos limpios."""
+    """Valida el cuerpo del registro y devuelve los datos limpios.
+
+    Si trae `productos` es un pedido de productos (validar_pedido_con_productos); si no, es un
+    envío con peso, medidas y distancia escritos por el cliente.
+    """
+    if "productos" in datos:
+        return validar_pedido_con_productos(datos)
     dimensiones = _obligatorio(datos, "dimensiones_cm")
     if not isinstance(dimensiones, dict):
         raise datos_invalidos("dimensiones_cm debe ser un objeto con largo, ancho y alto")

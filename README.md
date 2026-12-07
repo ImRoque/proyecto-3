@@ -27,6 +27,18 @@ enruta las solicitudes hacia cada microservicio.
 | `scripts/` | Configuración inicial del repositorio en GitHub |
 | `.github/` | CODEOWNERS y plantillas de PR e Issues |
 
+## Flujo de la aplicación
+
+1. **Tienda**: catálogo de productos variados (electrónica, hogar, deportes, libros, ...)
+   con búsqueda, categorías, filtros (marca, precio, peso, disponibilidad) y orden.
+2. **Carrito**: el cliente solo elige su **ubicación** (y opcionalmente calle y número). El
+   peso y las medidas salen de cada producto y la distancia de la ubicación
+   (`POST /api/catalogo/paquete/`).
+3. **Recomendación**: `POST /api/recomendar/` devuelve el medio elegido, el **ranking** de
+   los cuatro medios con la regla que descartó a cada uno. La app muestra el ranking.
+4. **Pedido**: `POST /api/pedidos/` con los productos y la ubicación; devuelve el folio, que
+   se rastrea en la pestaña Rastrear o se consulta con el asistente.
+
 ## Cómo empezar a trabajar
 
 ```bash

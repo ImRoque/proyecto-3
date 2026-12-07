@@ -3,9 +3,11 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../models/envio.dart';
 import '../models/medio_entrega.dart';
 import '../models/mensaje_chat.dart';
 import '../models/pedido.dart';
+import '../models/producto.dart';
 import '../models/tipo_servicio.dart';
 
 /// Tipo de fallo de una llamada, para que cada pantalla decida qué mostrar y si ofrece reintentar.
@@ -218,7 +220,84 @@ class ApiClient {
     );
   }
 
+  // ---------- Productos (docs/api.md, sección "Catálogo · Productos") ----------
+
+  /// `GET /api/catalogo/productos/` con los [filtros] como parámetros de consulta.
+  Future<ResultadoProductos> listarProductos([
+    FiltrosProductos filtros = const FiltrosProductos(),
+  ]) async {
+    final parametros = filtros.aParametros();
+    final datos = await getJson(
+      '/api/catalogo/productos/',
+      parametros: parametros.isEmpty ? null : parametros,
+    );
+    return _convertir(() => ResultadoProductos.fromJson(datos));
+  }
+
+  /// `GET /api/catalogo/productos/<sku>/`.
+  Future<Producto> obtenerProducto(String sku) async {
+    final datos = await getJson('/api/catalogo/productos/${Uri.encodeComponent(sku)}/');
+    return _convertir(() => Producto.fromJson(datos));
+  }
+
+  /// `GET /api/catalogo/categorias/`.
+  Future<List<Categoria>> listarCategorias() async {
+    final datos = await getJson('/api/catalogo/categorias/');
+    return _convertir(
+      () => [
+        for (final c in datos['categorias'] as List) Categoria.fromJson(c as Map<String, dynamic>),
+      ],
+    );
+  }
+
+  /// `GET /api/catalogo/ubicaciones/`: zonas de entrega con su distancia al almacén.
+  Future<List<Ubicacion>> listarUbicaciones() async {
+    final datos = await getJson('/api/catalogo/ubicaciones/');
+    return _convertir(
+      () => [
+        for (final u in datos['ubicaciones'] as List) Ubicacion.fromJson(u as Map<String, dynamic>),
+      ],
+    );
+  }
+
+  /// `POST /api/catalogo/paquete/`: peso, medidas y distancia del envío de esos productos.
+  Future<Paquete> armarPaquete(List<ArticuloPedido> productos, String ubicacion) async {
+    final datos = await _postJson('/api/catalogo/paquete/', {
+      'productos': [for (final p in productos) p.toJson()],
+      'ubicacion': ubicacion,
+    });
+    return _convertir(() => Paquete.fromJson(datos));
+  }
+
+  // ---------- Recomendar (docs/api.md, sección "Recomendar") ----------
+
+  /// `POST /api/recomendar/` con los datos del [paquete].
+  ///
+  /// Si ningún medio cumple las reglas llega [ApiException] con `codigoError` `sin_medio_apto`.
+  Future<Recomendacion> recomendar(Paquete paquete, {required bool urgente}) async {
+    final datos = await _postJson('/api/recomendar/', {
+      'peso_kg': paquete.pesoKg,
+      'distancia_km': paquete.distanciaKm,
+      'urgente': urgente,
+      'dimensiones_cm': paquete.dimensiones.toJson(),
+    });
+    return _convertir(() => Recomendacion.fromJson(datos));
+  }
+
   // ---------- Pedidos (docs/api.md, sección "Pedidos") ----------
+
+  /// `POST /api/pedidos/` de una compra de productos, con el encabezado `Idempotency-Key`.
+  Future<Pedido> registrarPedidoProductos(
+    SolicitudPedidoProductos solicitud, {
+    required String idempotencyKey,
+  }) async {
+    final datos = await _postJson(
+      '/api/pedidos/',
+      solicitud.toJson(),
+      encabezados: {'Idempotency-Key': idempotencyKey},
+    );
+    return _convertir(() => Pedido.fromJson(datos));
+  }
 
   /// `POST /api/pedidos/` con el encabezado `Idempotency-Key`.
   ///

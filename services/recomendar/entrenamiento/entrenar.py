@@ -15,9 +15,9 @@ from pathlib import Path
 import joblib
 import numpy as np
 import sklearn
-from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
 from sklearn.model_selection import train_test_split
+from sklearn.tree import DecisionTreeClassifier
 
 RAIZ = Path(__file__).resolve().parent.parent
 RUTA_CSV = RAIZ / "datasets" / "envios.csv"
@@ -55,8 +55,8 @@ def entrenar(X, y, semilla=SEMILLA, proporcion_prueba=PROPORCION_PRUEBA):
     X_ent, X_prueba, y_ent, y_prueba = train_test_split(
         X, y, test_size=proporcion_prueba, random_state=semilla, stratify=y,
     )
-    modelo = RandomForestClassifier(
-        n_estimators=200, min_samples_leaf=2, random_state=semilla,
+    modelo = DecisionTreeClassifier(
+        max_depth=8, min_samples_leaf=5, random_state=semilla,
     )
     modelo.fit(X_ent, y_ent)
 

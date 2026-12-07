@@ -29,6 +29,14 @@ class Pedido(models.Model):
     costo = models.DecimalField(
         max_digits=12, decimal_places=2, help_text="Costo calculado al crear, en MXN."
     )
+    # Productos comprados (vacío en los pedidos de solo envío): [{sku, nombre, cantidad,
+    # precio_unitario, importe}].
+    productos = models.JSONField(default=list, blank=True)
+    subtotal_productos = models.DecimalField(
+        max_digits=12, decimal_places=2, default=0, help_text="Suma de los productos, en MXN."
+    )
+    # Lo que decidió el recomendador cuando el cliente pidió la recomendación (opcional).
+    recomendacion = models.JSONField(null=True, blank=True)
     # La restricción única es la que evita duplicados aunque lleguen dos peticiones a la vez.
     idempotency_key = models.UUIDField(unique=True)
     huella_cuerpo = models.CharField(
