@@ -1,4 +1,3 @@
-# Compila el APK. Con un tag v* lo publica en Releases; a mano solo lo deja como artifact.
 name: APK
 
 on:
@@ -11,7 +10,7 @@ on:
         required: false
 
 permissions:
-  contents: write # Para crear el Release.
+  contents: write
 
 jobs:
   apk:
@@ -34,8 +33,6 @@ jobs:
           channel: stable
           cache: true
 
-      # El APK release no permite http:// (ver app_flutter/README.md), así que
-      # contra un gateway sin cifrar se compila en modo profile.
       - name: Compilar
         working-directory: app_flutter
         run: |

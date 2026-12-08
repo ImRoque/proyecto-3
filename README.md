@@ -73,7 +73,7 @@ curl http://localhost:8080/api/asistente/health/
 Para apagar: `docker compose down` (conserva la base) o `docker compose down -v` (la borra).
 Más detalles en [gateway/README.md](gateway/README.md) e [infra/README.md](infra/README.md).
 
-## Pendientes de acuerdo del equipo
+## Pendientes
 
 - [ ] Asignar áreas y responsables (actualizar esta tabla y `.github/CODEOWNERS`)
 - [ ] Documentar detalles de la arquitectura seleccionada → `docs/arquitectura.md`
