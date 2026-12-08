@@ -1,0 +1,65 @@
+# Compila el APK. Con un tag v* lo publica en Releases; a mano solo lo deja como artifact.
+name: APK
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: "URL del gateway (vacío: variable API_URL o la del emulador)"
+        required: false
+
+permissions:
+  contents: write # Para crear el Release.
+
+jobs:
+  apk:
+    name: Compilar APK
+    runs-on: ubuntu-latest
+    env:
+      API_URL: ${{ inputs.api_url || vars.API_URL || 'http://10.0.2.2:8080' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.0"
+          channel: stable
+          cache: true
+
+      # El APK release no permite http:// (ver app_flutter/README.md), así que
+      # contra un gateway sin cifrar se compila en modo profile.
+      - name: Compilar
+        working-directory: app_flutter
+        run: |
+          case "$API_URL" in
+            https://*) modo=release ;;
+            *) modo=profile ;;
+          esac
+          flutter pub get
+          flutter build apk --"$modo" --dart-define=API_URL="$API_URL"
+          mkdir -p ../dist
+          cp "build/app/outputs/flutter-apk/app-$modo.apk" "../dist/velox-${GITHUB_REF_NAME//\//-}-$modo.apk"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: velox-apk
+          path: dist/*.apk
+          if-no-files-found: error
+
+      - name: Publicar en Releases
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/*.apk \
+            --title "$GITHUB_REF_NAME" \
+            --notes "APK conectado a $API_URL" \
+            --generate-notes

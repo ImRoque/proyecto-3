@@ -80,4 +80,4 @@ Más detalles en [gateway/README.md](gateway/README.md) e [infra/README.md](infr
 - [ ] Acordar los contratos de API → `docs/api.md`
 - [ ] Definir el análisis de patrones → `docs/patrones.md`
 - [ ] Definir y crear las tareas reales como Issues
-- [ ] Incorporar el CI cuando exista código que probar
+- [x] CI y APK con GitHub Actions → `.github/workflows/` (`ci.yml` y `release.yml`)
