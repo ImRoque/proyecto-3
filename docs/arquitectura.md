@@ -59,14 +59,18 @@ flowchart LR
 
 **Estado:** Propuesto.
 
-- **Gateway:** nginx. Es el único contenedor publicado hacia el anfitrión (puerto `8080`).
-  Enruta por prefijo: `/api/catalogo/` → `catalogo:8000`, `/api/pedidos/` → `pedidos:8000`,
-  `/api/recomendar/` → `recomendar:8000`, `/api/asistente/` → `asistente:8000`.
+- **Gateway:** nginx, en su propio proyecto Docker (`gateway/docker-compose.yml`), publicado
+  en el puerto `8080`. Es la única dirección que conoce Flutter.
+  Enruta por prefijo: `/api/<servicio>/` → `<SERVICIO>_HOST:<SERVICIO>_PORT` del `.env`
+  (`catalogo` 8001, `pedidos` 8002, `recomendar` 8003, `asistente` 8004), en esta
+  computadora o en otra de la red.
   Conserva la ruta completa, aplica un tiempo límite a cada servicio y, si el servicio no
   responde, devuelve `503` con el formato de error único de [api.md](api.md).
   También se encarga de CORS para Flutter web.
 - **Servicios:** Python 3.12 + Django 5, sin Django REST Framework. Cada uno es un proyecto
-  Django independiente en su propio contenedor, escuchando en el puerto `8000` interno.
+  Django independiente **y un proyecto Docker independiente** (`services/<servicio>/docker-compose.yml`)
+  con su contenedor y su base de datos. Se pueden correr todos en una computadora o
+  repartirlos en varias (ver [infra/README.md](../infra/README.md#varias-computadoras)).
   No se importan código entre sí; si uno necesita a otro, lo llama por HTTP con tiempo
   límite y manejo de error.
 
@@ -74,29 +78,31 @@ flowchart LR
 
 **Estado:** Implementado (etapa 11).
 
-- Un solo servidor **PostgreSQL 16** (un contenedor) con **una base de datos por servicio**:
-  `catalogo`, `pedidos`, `recomendar` y `asistente`. Se crean solo las que el servicio use.
-- Cada servicio tiene su propio usuario de base de datos con permisos únicamente sobre su base.
-  Ningún servicio lee ni escribe la base de otro: si necesita esos datos, los pide por HTTP.
+- **Un servidor PostgreSQL 16 por servicio** (un contenedor `db` dentro del proyecto Docker de
+  cada servicio), con su base y su usuario: `catalogo`, `pedidos`, `recomendar` y `asistente`.
+  La base vive en la misma computadora que su servicio y no se publica a la red.
+- Ningún servicio lee ni escribe la base de otro (ni siquiera puede alcanzarla): si necesita
+  esos datos, los pide por HTTP.
 - Las tablas de cada servicio se crean con las migraciones de Django de ese servicio.
 - Los datos de conexión llegan por variables de entorno; en el repositorio solo hay
   `.env.example` con valores de ejemplo.
 - En etapas tempranas se permite SQLite solo para correr un servicio suelto.
 - Los modelos de IA (`.joblib`) no se guardan en la base de datos; los carga su servicio.
-- Riesgo conocido: un solo servidor PostgreSQL es un punto único de falla para los servicios
-  que usan base de datos. Se acepta por ser un entorno académico local.
+- Como cada servicio tiene su propio PostgreSQL, apagar uno (o su computadora) no afecta las
+  bases de los demás.
 
 **Cómo quedó en Docker Compose:**
 
-- Los cuatro servicios se conectan a PostgreSQL (`DB_HOST=postgres`), cada uno a su base y con
-  su usuario. Ninguno usa SQLite dentro de Compose: SQLite queda solo para correr un servicio
-  suelto sin `DB_NAME`.
-- Las bases y usuarios los crea `infra/postgres/01-crear-bases.sh` la primera vez que arranca el
-  volumen `pgdata`. Cada usuario no tiene `CONNECT` sobre las bases de los demás.
+- Cada servicio se conecta a su PostgreSQL (`DB_HOST=db`, el contenedor de su mismo proyecto).
+  Ninguno usa SQLite dentro de Docker: SQLite queda solo para correr un servicio suelto sin
+  `DB_NAME`.
+- La imagen oficial de PostgreSQL crea la base y el usuario la primera vez que arranca el
+  volumen `<servicio>_pgdata`, con `POSTGRES_DB`, `POSTGRES_USER` y `<SERVICIO>_DB_PASSWORD`.
 - Cada servicio aplica sus migraciones al iniciar. `catalogo` además carga sus datos iniciales
   (`catalogo_inicial.json`) de forma idempotente. `recomendar` y `asistente` no tienen modelos
   todavía; corren `migrate` igual para quedar listos.
-- Los datos sobreviven a reinicios de contenedores; solo se pierden con `docker compose down -v`.
+- Los datos sobreviven a reinicios de contenedores; solo se pierden con
+  `scripts/sistema.sh down -v <servicio>`.
   Procedimiento de comprobación en [infra/README.md](../infra/README.md#comprobar-la-persistencia).
 
 ### 5.3 Fallos parciales
@@ -120,7 +126,7 @@ Objetivo: demostrar que un servicio caído no tumba a los demás.
 
 **Demo**
 
-Desde la raíz, con todo levantado (`docker compose up -d`):
+Desde la raíz, con todo levantado en una computadora (`bash scripts/sistema.sh up`):
 
 ```bash
 ./scripts/demo_fallo_parcial.sh             # apaga recomendar (demo principal)

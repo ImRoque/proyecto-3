@@ -1,0 +1,59 @@
+# Servicio asistente como proyecto independiente: su propia base PostgreSQL y su contenedor.
+# Consulta a pedidos y recomendar por HTTP en <SERVICIO>_HOST:<SERVICIO>_PORT
+# (misma computadora u otra).
+#
+# Desde la raíz del repositorio:
+#   docker compose -f services/asistente/docker-compose.yml --env-file .env up -d --build
+# o con el script: scripts/sistema.ps1 up asistente   (bash scripts/sistema.sh up asistente)
+#
+# Se publica en el puerto ASISTENTE_PORT (8004) de esta computadora para que el gateway lo
+# encuentre aunque esté en otra computadora.
+
+name: asistente
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: asistente
+      POSTGRES_USER: asistente
+      POSTGRES_PASSWORD: ${ASISTENTE_DB_PASSWORD:?Define ASISTENTE_DB_PASSWORD en .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U asistente -d asistente"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  asistente:
+    build: .
+    restart: unless-stopped
+    # Aplica migraciones antes de arrancar, igual que catalogo y pedidos.
+    command: >-
+      sh -c "python manage.py migrate --noinput &&
+      exec gunicorn config.wsgi:application --bind 0.0.0.0:8000"
+    ports:
+      - "${ASISTENTE_PORT:-8004}:8000"
+    # host.docker.internal = esta computadora, también en Linux.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SECRET_KEY: ${ASISTENTE_SECRET_KEY:?Define ASISTENTE_SECRET_KEY en .env}
+      DEBUG: ${DJANGO_DEBUG:-False}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-*}
+      DB_NAME: asistente
+      DB_USER: asistente
+      DB_PASSWORD: ${ASISTENTE_DB_PASSWORD}
+      DB_HOST: db
+      DB_PORT: "5432"
+      PEDIDOS_URL: http://${PEDIDOS_HOST:-host.docker.internal}:${PEDIDOS_PORT:-8002}
+      RECOMENDAR_URL: http://${RECOMENDAR_HOST:-host.docker.internal}:${RECOMENDAR_PORT:-8003}
+
+volumes:
+  pgdata:

@@ -73,7 +73,7 @@ Las pantallas nunca escriben la URL del API: la reciben de `config.dart`.
 Primero levanta el backend desde la raíz del repositorio (ver [README principal](../README.md)):
 
 ```bash
-docker compose up -d --build
+bash scripts/sistema.sh up      # o en PowerShell: .scriptssistema.ps1 up
 ```
 
 Después, dentro de `app_flutter/`:

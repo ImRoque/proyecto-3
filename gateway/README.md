@@ -3,18 +3,29 @@
 **Propósito:** punto único de entrada para los clientes web y móvil. Flutter solo conoce
 esta dirección, nunca las internas de los servicios.
 
-**Tecnología:** nginx 1.27 (imagen `nginx:1.27-alpine`). Configuración en [`nginx.conf`](nginx.conf).
-Se levanta junto con todo lo demás desde el `docker-compose.yml` de la raíz.
+**Tecnología:** nginx 1.27 (imagen `nginx:1.27-alpine`). Configuración en la plantilla
+[`nginx.conf.template`](nginx.conf.template): al arrancar, la imagen sustituye las variables
+`<SERVICIO>_HOST` y `<SERVICIO>_PORT` y escribe `/etc/nginx/nginx.conf`.
+Es un proyecto Docker independiente ([`docker-compose.yml`](docker-compose.yml)):
+
+```powershell
+.\scripts\sistema.ps1 up gateway        # o: bash scripts/sistema.sh up gateway
+```
 
 ## Enrutamiento
 
-| Prefijo | Destino interno |
-|---|---|
-| `/api/catalogo/` | `catalogo:8000` |
-| `/api/pedidos/` | `pedidos:8000` |
-| `/api/recomendar/` | `recomendar:8000` |
-| `/api/asistente/` | `asistente:8000` |
-| cualquier otra ruta | `404 {"error": "ruta_no_encontrada", ...}` |
+| Prefijo | Destino (variables del `.env`) | Por defecto |
+|---|---|---|
+| `/api/catalogo/` | `CATALOGO_HOST:CATALOGO_PORT` | `host.docker.internal:8001` |
+| `/api/pedidos/` | `PEDIDOS_HOST:PEDIDOS_PORT` | `host.docker.internal:8002` |
+| `/api/recomendar/` | `RECOMENDAR_HOST:RECOMENDAR_PORT` | `host.docker.internal:8003` |
+| `/api/asistente/` | `ASISTENTE_HOST:ASISTENTE_PORT` | `host.docker.internal:8004` |
+| cualquier otra ruta | `404 {"error": "ruta_no_encontrada", ...}` | |
+
+`host.docker.internal` es la computadora donde corre el gateway. Si un servicio corre en otra
+computadora, pon su IP en `<SERVICIO>_HOST` y vuelve a correr `up gateway` para que la lea
+(ver [infra/README.md](../infra/README.md#varias-computadoras)). Usa IPs o nombres que siempre
+se puedan resolver: nginx resuelve cada dirección al arrancar y no inicia si una no existe.
 
 El gateway conserva la ruta completa: `GET /api/pedidos/PQ-.../` llega igual a `pedidos`.
 Se publica en el puerto `8080` del anfitrión (configurable con `GATEWAY_PORT` en `.env`).
@@ -28,10 +39,10 @@ Se publica en el puerto `8080` del anfitrión (configurable con `GATEWAY_PORT` e
 
 ## Servicio no disponible
 
-- El nombre del servicio se resuelve en cada petición con el DNS interno de Docker
-  (`resolver 127.0.0.11` + variable en `proxy_pass`). Por eso el gateway arranca aunque un
-  servicio esté apagado y lo vuelve a encontrar cuando se levanta.
-- Si el gateway no puede hablar con el servicio (apagado, sin DNS o sin respuesta a tiempo),
+- Cada servicio es un `upstream` con `max_fails=0`: el gateway arranca aunque el servicio (o
+  su computadora) esté apagado, nunca lo marca como caído y lo usa en la siguiente petición
+  en cuanto vuelve a encenderse.
+- Si el gateway no puede hablar con el servicio (apagado, sin red o sin respuesta a tiempo),
   **solo esa ruta** responde:
 
   ```
@@ -48,16 +59,15 @@ Se publica en el puerto `8080` del anfitrión (configurable con `GATEWAY_PORT` e
 | Conexión al servicio (`proxy_connect_timeout`) | 3 s |
 | Envío de la solicitud (`proxy_send_timeout`) | 10 s |
 | Lectura de la respuesta (`proxy_read_timeout`) | 10 s |
-| Resolución DNS (`resolver_timeout`) | 2 s |
 
 ## Probar
 
 ```bash
 curl -i http://localhost:8080/api/catalogo/health/
-docker compose stop recomendar
+bash scripts/sistema.sh stop recomendar                # en la computadora que lo corre
 curl -i http://localhost:8080/api/recomendar/health/   # 503
 curl -i http://localhost:8080/api/pedidos/health/      # sigue en 200
-docker compose start recomendar
+bash scripts/sistema.sh start recomendar
 ```
 
 Demo completa de fallo parcial: `./scripts/demo_fallo_parcial.sh` (ver
@@ -66,5 +76,5 @@ Demo completa de fallo parcial: `./scripts/demo_fallo_parcial.sh` (ver
 Validar la sintaxis sin levantar nada:
 
 ```bash
-docker compose run --rm --no-deps gateway nginx -t
+docker compose -f gateway/docker-compose.yml --env-file .env run --rm gateway nginx -t
 ```

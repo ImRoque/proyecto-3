@@ -1,0 +1,53 @@
+# Servicio pedidos como proyecto independiente: su propia base PostgreSQL y su contenedor.
+# Consulta a catalogo por HTTP en CATALOGO_HOST:CATALOGO_PORT (misma computadora u otra).
+#
+# Desde la raíz del repositorio:
+#   docker compose -f services/pedidos/docker-compose.yml --env-file .env up -d --build
+# o con el script: scripts/sistema.ps1 up pedidos   (bash scripts/sistema.sh up pedidos)
+#
+# Se publica en el puerto PEDIDOS_PORT (8002) de esta computadora para que el gateway y
+# asistente lo encuentren aunque estén en otra computadora.
+
+name: pedidos
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: pedidos
+      POSTGRES_USER: pedidos
+      POSTGRES_PASSWORD: ${PEDIDOS_DB_PASSWORD:?Define PEDIDOS_DB_PASSWORD en .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pedidos -d pedidos"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  pedidos:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${PEDIDOS_PORT:-8002}:8000"
+    # host.docker.internal = esta computadora, también en Linux.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SECRET_KEY: ${PEDIDOS_SECRET_KEY:?Define PEDIDOS_SECRET_KEY en .env}
+      DEBUG: ${DJANGO_DEBUG:-False}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-*}
+      DB_NAME: pedidos
+      DB_USER: pedidos
+      DB_PASSWORD: ${PEDIDOS_DB_PASSWORD}
+      DB_HOST: db
+      DB_PORT: "5432"
+      CATALOGO_URL: http://${CATALOGO_HOST:-host.docker.internal}:${CATALOGO_PORT:-8001}
+
+volumes:
+  pgdata:

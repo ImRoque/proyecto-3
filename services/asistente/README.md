@@ -113,14 +113,14 @@ El asistente mandó a recomendar `{"peso_kg": 3.0, "distancia_km": 5.0, "urgente
 {"intencion": "horarios", "respuesta": "Atendemos de lunes a sábado de 8:00 a 20:00. Las entregas salen de lunes a sábado de 9:00 a 19:00; los domingos y días festivos no hay entregas. El servicio mismo día se puede pedir hasta las 14:00."}
 ```
 
-**Con pedidos apagado** (`docker compose stop pedidos`), la misma pregunta del folio
+**Con pedidos apagado** (`bash scripts/sistema.sh stop pedidos`), la misma pregunta del folio
 respondió `200` en 3.0 s:
 
 ```json
 {"intencion": "rastrear", "respuesta": "En este momento no puedo consultar tu pedido. Intenta de nuevo en unos minutos."}
 ```
 
-Al volver a encender pedidos (`docker compose start pedidos`), la consulta del folio
+Al volver a encender pedidos (`bash scripts/sistema.sh start pedidos`), la consulta del folio
 respondió otra vez con el estado del pedido.
 
 ## Clasificador de intenciones (IA 2)
@@ -225,11 +225,11 @@ Lectura de la métrica:
 `modelos/intenciones.joblib` **no se sube al repositorio**: la imagen de Docker lo genera al
 construirse (`RUN python -m entrenamiento.entrenar` en el `Dockerfile`), a partir de
 `datasets/` y con semilla fija. Así cualquiera que clone el repo y corra
-`docker compose up -d --build` tiene el modelo, y el servicio nunca entrena dentro de una
+`scripts/sistema.sh up` tiene el modelo, y el servicio nunca entrena dentro de una
 petición. El `.dockerignore` excluye `modelos/` para no copiar un archivo local viejo.
 
 Fuera de Docker, genéralo con `python -m entrenamiento.entrenar` desde la carpeta del servicio.
-Si cambias el dataset, reconstruye la imagen: `docker compose up -d --build asistente`.
+Si cambias el dataset, reconstruye la imagen: `bash scripts/sistema.sh up asistente`.
 
 ## Variables de entorno
 
