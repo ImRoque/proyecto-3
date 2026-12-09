@@ -1,88 +1,160 @@
 # infra
 
-**Propósito:** infraestructura de soporte y configuración del entorno local de los microservicios.
+**Propósito:** cómo se levantan los microservicios con Docker, en una computadora o repartidos
+en varias.
 
-La orquestación está en el [`docker-compose.yml`](../docker-compose.yml) de la raíz, para que
-todo se levante con un solo comando desde ahí.
+## Un proyecto Docker por servicio
 
-## Contenido
+Cada servicio y el gateway son **proyectos Docker independientes**, cada uno con su propio
+`docker-compose.yml`, su red y (los servicios) su propia base PostgreSQL:
 
-| Archivo | Uso |
-|---|---|
-| `postgres/01-crear-bases.sh` | Crea un usuario y una base por servicio al iniciar PostgreSQL por primera vez. |
-| `.gitattributes` | Fuerza fin de línea LF en los `.sh`, para que funcionen aunque se clone en Windows. |
-
-## Contenedores
-
-| Contenedor | Imagen | Puerto en el anfitrión | Notas |
+| Proyecto | Archivo | Contenedores | Puerto publicado |
 |---|---|---|---|
-| `postgres` | `postgres:16-alpine` | ninguno | Volumen `pgdata`. Healthcheck con `pg_isready`. |
-| `catalogo`, `pedidos`, `recomendar`, `asistente` | se construyen desde `services/<servicio>` | ninguno | Escuchan en `8000` interno. Arrancan cuando PostgreSQL está sano. |
-| `gateway` | `nginx:1.27-alpine` | `8080` | Ver [gateway/README.md](../gateway/README.md). |
+| `catalogo` | `services/catalogo/docker-compose.yml` | `catalogo`, `db` | `CATALOGO_PORT` (8001) |
+| `pedidos` | `services/pedidos/docker-compose.yml` | `pedidos`, `db` | `PEDIDOS_PORT` (8002) |
+| `recomendar` | `services/recomendar/docker-compose.yml` | `recomendar`, `db` | `RECOMENDAR_PORT` (8003) |
+| `asistente` | `services/asistente/docker-compose.yml` | `asistente`, `db` | `ASISTENTE_PORT` (8004) |
+| `gateway` | `gateway/docker-compose.yml` | `gateway` | `GATEWAY_PORT` (8080) |
+
+Los proyectos no comparten red: se hablan por HTTP a través del puerto publicado de cada
+servicio, usando la dirección `<SERVICIO>_HOST` del `.env`:
+
+| Quién llama | A quién | Variables |
+|---|---|---|
+| `gateway` | los cuatro servicios | `<SERVICIO>_HOST` y `<SERVICIO>_PORT` |
+| `pedidos` | `catalogo` | `CATALOGO_HOST`, `CATALOGO_PORT` |
+| `asistente` | `pedidos` y `recomendar` | `PEDIDOS_HOST`, `PEDIDOS_PORT`, `RECOMENDAR_HOST`, `RECOMENDAR_PORT` |
+
+`catalogo` y `recomendar` no llaman a nadie. La base de datos de cada servicio no se publica:
+solo la ve su servicio.
+
+`host.docker.internal` significa "esta misma computadora" (funciona en Windows, macOS y Linux
+gracias a `extra_hosts: host-gateway`). Por eso, con el `.env` de ejemplo, todo funciona en
+una sola computadora sin cambiar nada.
+
+## Una sola computadora
+
+Requisitos: Docker con Docker Compose v2. Desde la raíz del repositorio:
+
+```powershell
+Copy-Item .env.example .env      # y cambia las contraseñas
+.\scripts\sistema.ps1 up
+```
+
+En Linux/macOS o Git Bash: `cp .env.example .env` y `bash scripts/sistema.sh up`.
+
+El script levanta los cinco proyectos (`catalogo recomendar pedidos asistente gateway`). Se le
+pueden pasar solo algunos: `.\scripts\sistema.ps1 up pedidos`.
+
+## Varias computadoras
+
+Todas en la **misma red** y con el repositorio clonado. Ejemplo:
+
+| Computadora | IP | Corre |
+|---|---|---|
+| A | `192.168.1.10` | `gateway`, `recomendar`, `asistente` |
+| B | `192.168.1.20` | `pedidos` |
+| C | `192.168.1.30` | `catalogo` |
+
+1. En **cada** computadora, crea el `.env` (`Copy-Item .env.example .env`) y dile dónde está
+   cada servicio. Es el mismo comando en las tres:
+
+   ```powershell
+   .\scripts\sistema.ps1 apuntar catalogo=192.168.1.30 pedidos=192.168.1.20 recomendar=192.168.1.10 asistente=192.168.1.10
+   ```
+
+   `servicio=local` o `todos=local` vuelve a apuntar a esta misma computadora (el caso de una
+   sola PC). Las contraseñas de la base son de cada computadora: solo importan las de los
+   servicios que ella corre.
+
+2. Abre los puertos de lo que corre cada una (PowerShell como administrador):
+
+   ```powershell
+   .\scripts\sistema.ps1 firewall catalogo                         # en C
+   .\scripts\sistema.ps1 firewall pedidos                          # en B
+   .\scripts\sistema.ps1 firewall recomendar asistente gateway     # en A
+   ```
+
+3. Levanta en cada una solo lo suyo:
+
+   ```powershell
+   .\scripts\sistema.ps1 up catalogo                       # en C
+   .\scripts\sistema.ps1 up pedidos                        # en B
+   .\scripts\sistema.ps1 up recomendar asistente gateway   # en A
+   ```
+
+   El orden no importa: el gateway y los servicios arrancan aunque los demás aún no estén, y
+   los encuentran en cuanto se encienden.
+
+4. Flutter apunta solo al gateway: `--dart-define=API_URL=http://192.168.1.10:8080`.
+
+   Para comprobarlo desde otra computadora: `curl http://192.168.1.20:8002/health/`.
+
+Para **agregar** una computadora a un sistema que ya corre en una sola: levanta el servicio en
+la nueva, apágalo en la original (`.\scripts\sistema.ps1 down pedidos`), cambia su
+`<SERVICIO>_HOST` en el `.env` de las computadoras que lo llaman y vuelve a correr `up` del
+gateway y de quien lo use (por ejemplo `.\scripts\sistema.ps1 up gateway asistente`), para que
+lean la nueva IP. Los datos de la base **no se mueven**: el servicio empieza con su base vacía
+en la computadora nueva (catálogo vuelve a cargar sus datos iniciales).
+
+## Apagar un servicio
+
+Cada computadora apaga lo suyo y el resto sigue funcionando:
+
+```powershell
+.\scripts\sistema.ps1 stop pedidos     # o down pedidos
+```
+
+Mientras está apagado, solo su ruta del gateway responde `503 servicio_no_disponible` y quien
+lo usa avisa del problema (ver [docs/arquitectura.md](../docs/arquitectura.md#53-fallos-parciales), 5.3).
+Al volver a encenderlo (`start pedidos` o `up pedidos`), el gateway lo usa en la siguiente
+petición, sin reiniciar nada más. Lo mismo pasa si se apaga o desconecta la computadora entera.
 
 ## Persistencia
 
-Un solo PostgreSQL 16 con una base por servicio (`docs/arquitectura.md`, sección 5.2):
-
-| Base | Usuario | Contraseña (variable en `.env`) |
-|---|---|---|
-| `catalogo` | `catalogo` | `CATALOGO_DB_PASSWORD` |
-| `pedidos` | `pedidos` | `PEDIDOS_DB_PASSWORD` |
-| `recomendar` | `recomendar` | `RECOMENDAR_DB_PASSWORD` |
-| `asistente` | `asistente` | `ASISTENTE_DB_PASSWORD` |
-
-- Cada usuario es dueño solo de su base y no tiene permiso `CONNECT` sobre las demás.
-- Cada usuario tiene `CREATEDB` para que `python manage.py test` pueda crear y borrar su base
-  temporal `test_<servicio>`. Si tu volumen es anterior a este cambio, borra el volumen
-  (`docker compose down -v`) o da el permiso a mano:
-  `docker compose exec postgres psql -U postgres -c 'ALTER ROLE <servicio> CREATEDB;'`
-- Compose pasa a cada servicio `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST=postgres` y `DB_PORT`.
-- El script de `postgres/` **solo corre cuando el volumen está vacío**. Si cambias el script o
-  las contraseñas, borra el volumen (se pierden los datos locales):
-
-  ```bash
-  docker compose down -v
-  docker compose up -d --build
-  ```
-
-- En Compose **todos los servicios usan PostgreSQL**: el `settings.py` de cada uno elige
-  PostgreSQL cuando existe `DB_NAME`, y Compose siempre la define. SQLite solo se usa al correr
-  un servicio suelto fuera de Compose (sin `DB_NAME`).
+- Cada servicio tiene su propio PostgreSQL 16 (`postgres:16-alpine`) con volumen
+  `<servicio>_pgdata`. La imagen crea la base y el usuario `<servicio>` la primera vez, con la
+  contraseña `<SERVICIO>_DB_PASSWORD`. Si cambias esa contraseña después, borra el volumen de
+  ese servicio (se pierden sus datos): `.\scripts\sistema.ps1 down -v pedidos`.
+- El usuario `<servicio>` es dueño de su servidor, así que `python manage.py test` puede crear y
+  borrar la base temporal `test_<servicio>`.
 - Las migraciones se aplican solas al iniciar cada contenedor:
 
   | Servicio | Al arrancar |
   |---|---|
-  | `catalogo` | `migrate` + `loaddata catalogo_inicial.json` (4 medios y 3 tipos de servicio) desde su `entrypoint.sh`. La carga es idempotente: actualiza por clave, no duplica. |
+  | `catalogo` | `migrate` + `loaddata catalogo_inicial.json` desde su `entrypoint.sh`. La carga es idempotente: actualiza por clave, no duplica. |
   | `pedidos` | `migrate` desde su `entrypoint.sh`. |
-  | `recomendar`, `asistente` | `migrate` desde el `command` de `docker-compose.yml`. Hoy no tienen modelos (no crean tablas), pero así quedan listos y validan la conexión al arrancar. |
+  | `recomendar`, `asistente` | `migrate` desde el `command` de su `docker-compose.yml`. |
 
-- Los datos viven en el volumen `pgdata`: sobreviven a `docker compose restart` y a
-  `docker compose down` (sin `-v`).
+- Los datos sobreviven a `stop`, `restart` y `down` (sin `-v`).
 
 ### Comprobar la persistencia
 
 ```bash
-docker compose down -v && docker compose up -d --build
-curl -X POST http://localhost:8080/api/pedidos/ -H "Content-Type: application/json"   -H "Idempotency-Key: $(uuidgen)" -d '{...cuerpo de docs/api.md...}'
-docker compose restart            # o: docker compose down && docker compose up -d
+bash scripts/sistema.sh up
+bash scripts/prueba_integracion.sh                 # registra un pedido y muestra su folio
+bash scripts/sistema.sh restart pedidos
 curl http://localhost:8080/api/pedidos/<folio>/    # debe responder 200 con el mismo pedido
-docker compose exec postgres psql -U postgres -d pedidos -c 'select folio, estado from pedidos_pedido;'
+docker compose -p pedidos exec db psql -U pedidos -c 'select folio, estado from pedidos_pedido;'
 ```
 
 ## Variables de entorno
 
 Todas están en [`.env.example`](../.env.example) con valores de ejemplo. Copia el archivo como
-`.env`; Compose se niega a arrancar si falta alguna contraseña o `SECRET_KEY`.
+`.env`; Docker se niega a levantar un servicio si falta su contraseña o su `SECRET_KEY`.
 `.env` está en `.gitignore` y nunca se sube.
 
 ## Comandos útiles
 
-```bash
-docker compose ps                     # estado de los contenedores
-docker compose logs -f gateway        # logs de un contenedor
-docker compose stop <servicio>        # apagar un servicio (demo de fallo parcial)
-docker compose start <servicio>       # volver a levantarlo
-docker compose down                   # apagar todo (conserva la base)
-docker compose exec postgres psql -U postgres   # consola de PostgreSQL
-docker compose exec <servicio> python manage.py test   # pruebas contra PostgreSQL
+`sistema.ps1` (PowerShell) y `sistema.sh` (bash) aceptan las mismas acciones. Sin servicios,
+actúan sobre los cinco.
+
+```powershell
+.\scripts\sistema.ps1 ps                       # estado
+.\scripts\sistema.ps1 logs gateway             # últimos logs
+.\scripts\sistema.ps1 stop recomendar          # apagar uno
+.\scripts\sistema.ps1 start recomendar         # volver a encenderlo
+.\scripts\sistema.ps1 down                     # apagar todo (conserva las bases)
+docker compose -p pedidos exec db psql -U pedidos          # consola de la base de pedidos
+docker compose -p pedidos exec pedidos python manage.py test   # pruebas contra PostgreSQL
 ```

@@ -1,9 +1,13 @@
 # API Gateway (docs/arquitectura.md, seccion 5.1).
 #
 # - Unico punto de entrada para Flutter web y Android.
-# - Enruta por prefijo /api/<servicio>/ hacia <servicio>:8000 y conserva la ruta completa.
+# - Enruta por prefijo /api/<servicio>/ hacia <SERVICIO>_HOST:<SERVICIO>_PORT y conserva la
+#   ruta completa. Cada servicio puede estar en esta computadora o en otra (ver .env).
 # - Si un servicio no responde, solo su ruta falla con 503 y el formato de error de docs/api.md.
 # - Aplica CORS para que Flutter web pueda llamar desde otro origen.
+#
+# Es una plantilla: al arrancar, la imagen de nginx sustituye las variables ${...} de
+# entorno (solo las que filtra NGINX_ENVSUBST_FILTER) y escribe /etc/nginx/nginx.conf.
 
 worker_processes auto;
 
@@ -21,10 +25,25 @@ http {
     keepalive_timeout 65;
     client_max_body_size 1m;
 
-    # DNS interno de Docker. Se resuelve el nombre en cada peticion (no al arrancar),
-    # asi nginx inicia aunque un servicio este apagado y detecta cuando vuelve.
-    resolver 127.0.0.11 valid=5s ipv6=off;
-    resolver_timeout 2s;
+    # Donde vive cada servicio: IP (o host.docker.internal) y puerto publicado.
+    # max_fails=0: nunca se marca como caido; si esta apagado, cada peticion falla
+    # al conectar (503 abajo) y en cuanto vuelve a encenderse se usa sin esperar.
+    # nginx arranca aunque el servicio este apagado: solo necesita resolver la direccion.
+    upstream catalogo {
+        server ${CATALOGO_HOST}:${CATALOGO_PORT} max_fails=0;
+    }
+
+    upstream pedidos {
+        server ${PEDIDOS_HOST}:${PEDIDOS_PORT} max_fails=0;
+    }
+
+    upstream recomendar {
+        server ${RECOMENDAR_HOST}:${RECOMENDAR_PORT} max_fails=0;
+    }
+
+    upstream asistente {
+        server ${ASISTENTE_HOST}:${ASISTENTE_PORT} max_fails=0;
+    }
 
     # Nombre del servicio a partir de la ruta; se usa en el mensaje de error 503.
     map $uri $servicio {
@@ -70,25 +89,22 @@ http {
         # porque proxy_intercept_errors esta apagado.
         error_page 502 503 504 = @servicio_no_disponible;
 
-        # Con variable en proxy_pass y sin URI, nginx manda la ruta original completa.
+        # proxy_pass sin URI manda la ruta original completa. El servicio recibe
+        # Host: <servicio> (el nombre del upstream).
         location /api/catalogo/ {
-            set $destino catalogo:8000;
-            proxy_pass http://$destino;
+            proxy_pass http://catalogo;
         }
 
         location /api/pedidos/ {
-            set $destino pedidos:8000;
-            proxy_pass http://$destino;
+            proxy_pass http://pedidos;
         }
 
         location /api/recomendar/ {
-            set $destino recomendar:8000;
-            proxy_pass http://$destino;
+            proxy_pass http://recomendar;
         }
 
         location /api/asistente/ {
-            set $destino asistente:8000;
-            proxy_pass http://$destino;
+            proxy_pass http://asistente;
         }
 
         location @servicio_no_disponible {

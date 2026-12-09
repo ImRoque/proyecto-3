@@ -1,0 +1,53 @@
+# Servicio recomendar como proyecto independiente: su propia base PostgreSQL y su contenedor.
+# No depende de ningún otro servicio.
+#
+# Desde la raíz del repositorio:
+#   docker compose -f services/recomendar/docker-compose.yml --env-file .env up -d --build
+# o con el script: scripts/sistema.ps1 up recomendar   (bash scripts/sistema.sh up recomendar)
+#
+# Se publica en el puerto RECOMENDAR_PORT (8003) de esta computadora para que el gateway y
+# asistente lo encuentren aunque estén en otra computadora.
+
+name: recomendar
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: recomendar
+      POSTGRES_USER: recomendar
+      POSTGRES_PASSWORD: ${RECOMENDAR_DB_PASSWORD:?Define RECOMENDAR_DB_PASSWORD en .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U recomendar -d recomendar"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  recomendar:
+    build: .
+    restart: unless-stopped
+    # Aplica migraciones antes de arrancar, igual que catalogo y pedidos.
+    command: >-
+      sh -c "python manage.py migrate --noinput &&
+      exec gunicorn config.wsgi:application --bind 0.0.0.0:8000"
+    ports:
+      - "${RECOMENDAR_PORT:-8003}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SECRET_KEY: ${RECOMENDAR_SECRET_KEY:?Define RECOMENDAR_SECRET_KEY en .env}
+      DEBUG: ${DJANGO_DEBUG:-False}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-*}
+      DB_NAME: recomendar
+      DB_USER: recomendar
+      DB_PASSWORD: ${RECOMENDAR_DB_PASSWORD}
+      DB_HOST: db
+      DB_PORT: "5432"
+
+volumes:
+  pgdata:

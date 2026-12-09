@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Comprueba por el gateway que el sistema levantado responde de punta a punta.
-# La usa el CI; en local: docker compose up -d --build && bash scripts/prueba_integracion.sh
+# La usa el CI; en local: bash scripts/sistema.sh up && bash scripts/prueba_integracion.sh
 # Variable opcional: GATEWAY_URL (por defecto http://localhost:8080).
 set -euo pipefail
 

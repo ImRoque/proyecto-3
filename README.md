@@ -55,13 +55,22 @@ Las reglas completas están en [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Requisitos: Docker con Docker Compose v2.
 
-```bash
-cp .env.example .env
-docker compose up -d --build
+Cada microservicio (con su propia base PostgreSQL) y el gateway son **proyectos Docker
+independientes**. Para levantar todo en una sola computadora, desde la raíz:
+
+```powershell
+Copy-Item .env.example .env
+.\scripts\sistema.ps1 up
 ```
 
-Esto levanta PostgreSQL, los 4 microservicios y el API Gateway. Solo el gateway queda
-publicado, en `http://localhost:8080`; todo pasa por él:
+(En Linux/macOS o Git Bash: `cp .env.example .env` y `bash scripts/sistema.sh up`.)
+
+Los servicios también se pueden repartir entre varias computadoras de la misma red: cada una
+levanta solo los suyos (`.\scripts\sistema.ps1 up pedidos`) y en el `.env` se pone la IP de
+dónde corre cada uno. Si una computadora apaga su servicio, los demás siguen funcionando.
+Paso a paso en [infra/README.md](infra/README.md#varias-computadoras).
+
+Flutter solo habla con el gateway, en `http://localhost:8080`; todo pasa por él:
 
 ```bash
 curl http://localhost:8080/api/catalogo/health/
@@ -70,7 +79,8 @@ curl http://localhost:8080/api/recomendar/health/
 curl http://localhost:8080/api/asistente/health/
 ```
 
-Para apagar: `docker compose down` (conserva la base) o `docker compose down -v` (la borra).
+Para apagar: `.\scripts\sistema.ps1 down` (conserva las bases) o
+`.\scripts\sistema.ps1 down -v` (las borra). Se puede apagar solo uno: `.\scripts\sistema.ps1 stop pedidos`.
 Más detalles en [gateway/README.md](gateway/README.md) e [infra/README.md](infra/README.md).
 
 ## Pendientes

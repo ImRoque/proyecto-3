@@ -1,0 +1,49 @@
+# Servicio catalogo como proyecto independiente: su propia base PostgreSQL y su contenedor.
+# No depende de ningún otro servicio.
+#
+# Desde la raíz del repositorio:
+#   docker compose -f services/catalogo/docker-compose.yml --env-file .env up -d --build
+# o con el script: scripts/sistema.ps1 up catalogo   (bash scripts/sistema.sh up catalogo)
+#
+# Se publica en el puerto CATALOGO_PORT (8001) de esta computadora para que el gateway y
+# pedidos lo encuentren aunque estén en otra computadora.
+
+name: catalogo
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: catalogo
+      POSTGRES_USER: catalogo
+      POSTGRES_PASSWORD: ${CATALOGO_DB_PASSWORD:?Define CATALOGO_DB_PASSWORD en .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U catalogo -d catalogo"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  catalogo:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${CATALOGO_PORT:-8001}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SECRET_KEY: ${CATALOGO_SECRET_KEY:?Define CATALOGO_SECRET_KEY en .env}
+      DEBUG: ${DJANGO_DEBUG:-False}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-*}
+      DB_NAME: catalogo
+      DB_USER: catalogo
+      DB_PASSWORD: ${CATALOGO_DB_PASSWORD}
+      DB_HOST: db
+      DB_PORT: "5432"
+
+volumes:
+  pgdata:

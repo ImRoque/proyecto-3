@@ -101,7 +101,7 @@ valores del fixture de `services/catalogo/`.
 
 ## Probarlo por el gateway
 
-Con todo levantado (`docker compose up -d --build` desde la raíz):
+Con todo levantado (`bash scripts/sistema.sh up` desde la raíz):
 
 ```bash
 curl -i -X POST http://localhost:8080/api/pedidos/   -H "Content-Type: application/json; charset=utf-8"   -H "Idempotency-Key: 3f6c2a1e-8b7d-4c1a-9e2f-5a4b3c2d1e0f"   -d '{"origen": "Av. Juárez 100", "destino": "Calle Hidalgo 25", "distancia_km": 8.5,

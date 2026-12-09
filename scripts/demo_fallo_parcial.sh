@@ -6,7 +6,7 @@
 # rutas (catálogo, consulta por folio y chat), muestra código HTTP y cuerpo de
 # cada respuesta y vuelve a encender el servicio, aunque algo falle a medias.
 #
-# Uso (desde la raíz, con todo levantado: docker compose up -d):
+# Uso (desde la raíz, con todo levantado en esta computadora: bash scripts/sistema.sh up):
 #   ./scripts/demo_fallo_parcial.sh                # apaga recomendar
 #   ./scripts/demo_fallo_parcial.sh pedidos        # apaga otro servicio
 #
@@ -73,11 +73,11 @@ salud_de_todos() {
 encender() {
   echo
   echo "=== Encendiendo $SERVICIO otra vez ==="
-  docker compose start "$SERVICIO" >/dev/null 2>&1
+  bash "$(dirname "$0")/sistema.sh" start "$SERVICIO" >/dev/null 2>&1
   if esperar_salud "$SERVICIO"; then
     echo "$SERVICIO volvió a responder 200 sin reiniciar los demás."
   else
-    echo "AVISO: $SERVICIO no respondió 200 tras encenderlo; revisa: docker compose logs $SERVICIO" >&2
+    echo "AVISO: $SERVICIO no respondió 200 tras encenderlo; revisa: bash scripts/sistema.sh logs $SERVICIO" >&2
   fi
   salud_de_todos
 }
@@ -86,7 +86,7 @@ echo "=== Gateway: $GATEWAY_URL | servicio a apagar: $SERVICIO ==="
 
 for s in $SERVICIOS; do
   if ! esperar_salud "$s"; then
-    echo "El servicio $s no está sano. Levanta todo con: docker compose up -d" >&2
+    echo "El servicio $s no está sano. Levanta todo con: bash scripts/sistema.sh up" >&2
     exit 1
   fi
 done
@@ -116,7 +116,7 @@ echo
 echo "=== Apagando $SERVICIO ==="
 # Pase lo que pase después, el servicio se vuelve a encender al salir.
 trap encender EXIT
-docker compose stop "$SERVICIO" >/dev/null 2>&1
+bash "$(dirname "$0")/sistema.sh" stop "$SERVICIO" >/dev/null 2>&1
 echo "$SERVICIO detenido."
 
 echo
