@@ -75,7 +75,6 @@ class Carrito extends ChangeNotifier {
 
   /// Lo que se manda al servidor: SKU y cantidad.
   List<ArticuloPedido> articulos() => [
-    for (final item in _items.values)
-      ArticuloPedido(sku: item.producto.sku, cantidad: item.cantidad),
+    for (final item in _items.values) ArticuloPedido(sku: item.producto.sku, cantidad: item.cantidad),
   ];
 }

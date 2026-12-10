@@ -88,8 +88,7 @@ class Paquete {
       final origen = json['origen'] as Map<String, dynamic>;
       return Paquete(
         productos: [
-          for (final p in json['productos'] as List)
-            LineaPaquete.fromJson(p as Map<String, dynamic>),
+          for (final p in json['productos'] as List) LineaPaquete.fromJson(p as Map<String, dynamic>),
         ],
         piezas: (json['piezas'] as num).toInt(),
         subtotalProductos: (json['subtotal_productos'] as num).toDouble(),
@@ -235,12 +234,10 @@ class Recomendacion {
         corregidoPorReglas: json['corregido_por_reglas'] as bool,
         motivo: json['motivo'] as String,
         ranking: [
-          for (final r in json['ranking'] as List)
-            PosicionRanking.fromJson(r as Map<String, dynamic>),
+          for (final r in json['ranking'] as List) PosicionRanking.fromJson(r as Map<String, dynamic>),
         ],
         pasos: [
-          for (final p in json['pasos'] as List)
-            PasoRecomendacion.fromJson(p as Map<String, dynamic>),
+          for (final p in json['pasos'] as List) PasoRecomendacion.fromJson(p as Map<String, dynamic>),
         ],
       );
     } on TypeError {
@@ -265,10 +262,7 @@ class Recomendacion {
   final List<PasoRecomendacion> pasos;
 
   /// Medios que cumplen todas las reglas, en el orden del modelo.
-  List<String> get aptos => [
-    for (final r in ranking)
-      if (r.apto) r.medio,
-  ];
+  List<String> get aptos => [for (final r in ranking) if (r.apto) r.medio];
 
   /// Resumen que se guarda con el pedido.
   Map<String, dynamic> resumen() => {
