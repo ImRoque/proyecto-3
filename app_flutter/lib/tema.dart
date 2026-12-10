@@ -17,8 +17,13 @@ abstract final class Paleta {
   /// Tarjetas y superficies.
   static const Color superficie = Color(0xFFFFFFFF);
 
-  /// Acento cálido (arena) para detalles y selección.
+  /// Acento cálido (arena) para detalles sobre fondos oscuros y adornos. Sobre blanco no
+  /// llega al contraste mínimo: ahí se usa [arenaOscura].
   static const Color arena = Color(0xFFB89B72);
+
+  /// Arena oscura, con el mismo tono: contraste de 5.6:1 sobre blanco y 5.1:1 sobre [fondo].
+  /// Para texto, iconos, estrellas y bordes de foco sobre fondos claros.
+  static const Color arenaOscura = Color(0xFF7F6334);
 
   /// Arena muy clara, para chips seleccionados y fondos de imagen.
   static const Color arenaClara = Color(0xFFEFE8DC);
@@ -43,7 +48,7 @@ ThemeData crearTema() {
     onPrimary: Colors.white,
     primaryContainer: Paleta.arenaClara,
     onPrimaryContainer: Paleta.grafito,
-    secondary: Paleta.arena,
+    secondary: Paleta.arenaOscura,
     onSecondary: Colors.white,
     secondaryContainer: Paleta.arenaClara,
     onSecondaryContainer: Paleta.grafito,
@@ -66,15 +71,14 @@ ThemeData crearTema() {
   );
 
   final base = ThemeData(useMaterial3: true, colorScheme: esquema);
-  final texto = base.textTheme.apply(bodyColor: Paleta.grafito, displayColor: Paleta.grafito);
+  final texto = escalaDeTexto(
+    base.textTheme.apply(bodyColor: Paleta.grafito, displayColor: Paleta.grafito),
+  );
   final redondeo = BorderRadius.circular(10);
 
   return base.copyWith(
     scaffoldBackgroundColor: Paleta.fondo,
-    textTheme: texto.copyWith(
-      titleLarge: texto.titleLarge?.copyWith(fontWeight: FontWeight.w600, letterSpacing: -0.2),
-      titleMedium: texto.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-    ),
+    textTheme: texto,
     appBarTheme: const AppBarTheme(
       backgroundColor: Paleta.grafito,
       foregroundColor: Colors.white,
@@ -100,13 +104,19 @@ ThemeData crearTema() {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
+        minimumSize: const Size(64, 48),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        textStyle: const TextStyle(fontWeight: FontWeight.w600),
+        textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        // Deshabilitado: gris cálido sólido con texto legible, en lugar de casi transparente.
+        disabledBackgroundColor: const Color(0xFFE4E0D8),
+        disabledForegroundColor: Paleta.textoSuave,
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: Paleta.grafito,
+        disabledForegroundColor: Paleta.textoSuave,
+        minimumSize: const Size(64, 44),
         side: const BorderSide(color: Paleta.borde),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
@@ -141,7 +151,7 @@ ThemeData crearTema() {
         borderSide: const BorderSide(color: Paleta.grafito, width: 1.4),
       ),
     ),
-    badgeTheme: const BadgeThemeData(backgroundColor: Paleta.arena, textColor: Colors.white),
+    badgeTheme: const BadgeThemeData(backgroundColor: Paleta.arenaOscura, textColor: Colors.white),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: Paleta.grafito,
       actionTextColor: Paleta.arena,
@@ -157,5 +167,30 @@ ThemeData crearTema() {
       backgroundColor: Paleta.superficie,
       surfaceTintColor: Colors.transparent,
     ),
+  );
+}
+
+/// Escala de texto fija de la app: 12 · 14 · 16 · 18 · 24 · 32. Las pantallas toman los
+/// tamaños de aquí (`Theme.of(context).textTheme`) en vez de escribirlos a mano.
+TextTheme escalaDeTexto(TextTheme base) {
+  TextStyle? t(TextStyle? estilo, double tamano, {FontWeight? peso, double? alto}) =>
+      estilo?.copyWith(fontSize: tamano, fontWeight: peso, height: alto);
+  return base.copyWith(
+    headlineMedium: t(base.headlineMedium, 32, peso: FontWeight.w600, alto: 1.2),
+    headlineSmall: t(base.headlineSmall, 24, peso: FontWeight.w600, alto: 1.25),
+    titleLarge: t(
+      base.titleLarge,
+      18,
+      peso: FontWeight.w600,
+      alto: 1.3,
+    )?.copyWith(letterSpacing: -0.2),
+    titleMedium: t(base.titleMedium, 16, peso: FontWeight.w600, alto: 1.35),
+    titleSmall: t(base.titleSmall, 14, peso: FontWeight.w600, alto: 1.4),
+    bodyLarge: t(base.bodyLarge, 16, alto: 1.5),
+    bodyMedium: t(base.bodyMedium, 14, alto: 1.45),
+    bodySmall: t(base.bodySmall, 12, alto: 1.4),
+    labelLarge: t(base.labelLarge, 14, peso: FontWeight.w600),
+    labelMedium: t(base.labelMedium, 12, peso: FontWeight.w500),
+    labelSmall: t(base.labelSmall, 12, peso: FontWeight.w500),
   );
 }

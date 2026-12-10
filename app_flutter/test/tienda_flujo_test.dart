@@ -74,14 +74,16 @@ void main() {
         'dimensiones_cm': {'largo': 30.0, 'ancho': 20.0, 'alto': 15.0},
       });
 
-      // 3. Recomendación: medio definitivo, corrección por reglas y porcentajes.
+      // 3. Recomendación: medio definitivo y porcentajes. Las reglas ya vienen dentro de los
+      // porcentajes del recomendador, así que no hay aviso de «corregido por reglas».
       expect(find.text('Recomendación de envío'), findsOneWidget);
       expect(find.byKey(const Key('medio_recomendado')), findsOneWidget);
       expect(
         tester.widget<Text>(find.byKey(const Key('medio_recomendado'))).data,
         'Motocicleta',
       );
-      expect(find.byKey(const Key('aviso_corregido')), findsOneWidget);
+      expect(find.byKey(const Key('aviso_corregido')), findsNothing);
+      expect(find.text('Recomendado'), findsOneWidget);
       expect(find.text('Elegido'), findsNothing);
       // El ranking solo muestra porcentajes, sin reglas ni opciones para elegir.
       expect(find.textContaining('Descartado'), findsNothing);

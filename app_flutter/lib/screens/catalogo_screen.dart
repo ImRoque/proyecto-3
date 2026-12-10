@@ -330,7 +330,10 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
         },
         style: const TextStyle(fontSize: 14),
         decoration: InputDecoration(
-          hintText: 'Buscar productos, marcas y más',
+          // En el encabezado móvil el texto largo se cortaba ("Buscar produc…").
+          hintText: MediaQuery.sizeOf(context).width < 480
+              ? 'Buscar'
+              : 'Buscar productos, marcas y más',
           hintStyle: const TextStyle(color: Paleta.textoSuave, fontSize: 14),
           prefixIcon: const Icon(Icons.search, color: Paleta.textoSuave),
           counterText: '',
@@ -342,7 +345,7 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(6),
-            borderSide: const BorderSide(color: Paleta.arena, width: 1.5),
+            borderSide: const BorderSide(color: Paleta.arenaOscura, width: 1.5),
           ),
           suffixIcon: ListenableBuilder(
             listenable: _busqueda,
@@ -441,17 +444,20 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
               for (final orden in OrdenProductos.values)
                 PopupMenuItem(value: orden, child: Text(orden.etiqueta)),
             ],
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.swap_vert, size: 20),
-                  if (!angosta) ...[
-                    const SizedBox(width: 4),
-                    Text(_filtros.orden.etiqueta, style: tema.textTheme.bodyMedium),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.swap_vert, size: 20, semanticLabel: 'Ordenar'),
+                    if (!angosta) ...[
+                      const SizedBox(width: 4),
+                      Text(_filtros.orden.etiqueta, style: tema.textTheme.bodyMedium),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),
@@ -518,7 +524,8 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
         sliver: SliverGrid.builder(
           gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
             maxCrossAxisExtent: 240,
-            mainAxisExtent: 375,
+            // La foto toma el alto que sobra (ver TarjetaProducto), así que no queda hueco.
+            mainAxisExtent: 360,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
           ),
@@ -620,7 +627,7 @@ class Calificacion extends StatelessWidget {
                 ? Icons.star_half_rounded
                 : Icons.star_outline_rounded,
             size: tamano,
-            color: Paleta.arena,
+            color: Paleta.arenaOscura,
           ),
         const SizedBox(width: 4),
         Flexible(
@@ -661,8 +668,10 @@ class TarjetaProducto extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(
-              height: 125,
+            // La foto ocupa el espacio que sobra; los datos van a su tamaño natural. Así el
+            // precio queda pegado a la información, sin hueco, y nada se desborda si el
+            // texto es más grande.
+            Expanded(
               child: ImagenProducto(
                 sku: producto.sku,
                 categoria: producto.categoriaClave,
@@ -670,49 +679,49 @@ class TarjetaProducto extends StatelessWidget {
               ),
             ),
             const Divider(),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      producto.marca.toUpperCase(),
-                      style: tema.textTheme.labelSmall?.copyWith(
-                        color: Paleta.textoSuave,
-                        letterSpacing: 0.8,
-                      ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    producto.marca.toUpperCase(),
+                    style: tema.textTheme.labelSmall?.copyWith(
+                      color: Paleta.textoSuave,
+                      letterSpacing: 0.8,
                     ),
-                    const SizedBox(height: 2),
-                    Text(
+                  ),
+                  const SizedBox(height: 2),
+                  // Siempre reserva dos líneas para que todas las tarjetas de una fila
+                  // tengan la foto del mismo tamaño.
+                  SizedBox(
+                    height: MediaQuery.textScalerOf(context).scale(14) * 1.25 * 2,
+                    child: Text(
                       producto.nombre,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: tema.textTheme.bodyMedium?.copyWith(height: 1.25),
                     ),
-                    const SizedBox(height: 4),
-                    Calificacion(valor: producto.calificacion, resenas: producto.numResenas),
-                    const Spacer(),
-                    Text(
-                      formatearPrecio(producto.precio),
-                      style: tema.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w500,
-                        letterSpacing: -0.3,
-                      ),
+                  ),
+                  const SizedBox(height: 4),
+                  Calificacion(valor: producto.calificacion, resenas: producto.numResenas),
+                  const SizedBox(height: 8),
+                  Text(
+                    formatearPrecio(producto.precio),
+                    style: tema.textTheme.titleLarge?.copyWith(letterSpacing: -0.3),
+                  ),
+                  Text(
+                    producto.disponible
+                        ? 'Disponible · ${formatearNumero(producto.pesoKg)} kg'
+                        : 'Sin existencias',
+                    style: tema.textTheme.bodySmall?.copyWith(
+                      color: producto.disponible ? Paleta.salvia : Paleta.textoSuave,
+                      fontWeight: FontWeight.w500,
                     ),
-                    Text(
-                      producto.disponible
-                          ? 'Disponible · ${formatearNumero(producto.pesoKg)} kg'
-                          : 'Sin existencias',
-                      style: tema.textTheme.bodySmall?.copyWith(
-                        color: producto.disponible ? Paleta.salvia : Paleta.textoSuave,
-                        fontWeight: FontWeight.w500,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
               ),
             ),
             Padding(

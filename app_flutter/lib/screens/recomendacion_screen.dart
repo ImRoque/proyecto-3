@@ -136,7 +136,7 @@ class _RecomendacionScreenState extends State<RecomendacionScreen> {
       const _Titulo(
         icono: Icons.leaderboard,
         texto: 'Ranking del recomendador',
-        ayuda: 'Probabilidad de cada medio según el modelo.',
+        ayuda: 'Probabilidad de cada medio, calculada con las reglas de negocio incluidas.',
       ),
       const SizedBox(height: 8),
       for (final posicion in r.ranking) _FilaRanking(posicion: posicion),
@@ -345,7 +345,6 @@ class _MedioRecomendado extends StatelessWidget {
     final tema = Theme.of(context);
     final colores = tema.colorScheme;
     final r = recomendacion;
-    final descartado = r.ranking.firstWhere((p) => p.medio == r.medioModelo).descartadoPor;
     return Card(
       margin: EdgeInsets.zero,
       color: colores.primaryContainer,
@@ -381,7 +380,7 @@ class _MedioRecomendado extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        'Confianza del modelo: ${formatearPorcentaje(r.confianzaFinal)}',
+                        'Probabilidad: ${formatearPorcentaje(r.confianzaFinal)}',
                         style: TextStyle(color: colores.onPrimaryContainer),
                       ),
                     ],
@@ -389,49 +388,8 @@ class _MedioRecomendado extends StatelessWidget {
                 ),
               ],
             ),
-            if (r.corregidoPorReglas && descartado != null) ...[
-              const SizedBox(height: 12),
-              _Etiqueta(
-                key: const Key('aviso_corregido'),
-                icono: Icons.gavel,
-                color: Paleta.arena,
-                texto:
-                    'Corregido por reglas: el modelo propuso ${nombreMedio(r.medioModelo)} '
-                    '(${formatearPorcentaje(r.confianza)}), pero se descartó por '
-                    '${descartado.codigo} · ${descartado.nombre}: ${descartado.detalle}.',
-              ),
-            ],
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _Etiqueta extends StatelessWidget {
-  const _Etiqueta({super.key, required this.icono, required this.color, required this.texto});
-
-  final IconData icono;
-  final Color color;
-  final String texto;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withValues(alpha: 0.5)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icono, color: color, size: 20),
-          const SizedBox(width: 8),
-          Expanded(child: Text(texto)),
-        ],
       ),
     );
   }
@@ -446,39 +404,85 @@ class _FilaRanking extends StatelessWidget {
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     final p = posicion;
+    final sinProbabilidad = p.confianza == 0;
+    // El elegido resalta con borde y etiqueta; los medios en 0 % quedan atenuados para que la
+    // vista vaya directo a los que sí tienen probabilidad. El color no es la única señal: el
+    // elegido también dice «Recomendado».
     final color = p.elegido ? Paleta.salvia : tema.colorScheme.outline;
-    return Card(
-      key: Key('ranking_${p.medio}'),
-      margin: const EdgeInsets.only(bottom: 8),
-      shape: p.elegido
-          ? RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(color: color, width: 2),
-            )
-          : null,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                Icon(iconoMedio(p.medio), size: 20),
-                const SizedBox(width: 8),
-                Expanded(child: Text(nombreMedio(p.medio), style: tema.textTheme.titleMedium)),
-                Text(formatearPorcentaje(p.confianza), style: tema.textTheme.titleMedium),
-              ],
-            ),
-            const SizedBox(height: 8),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: p.confianza,
-                minHeight: 8,
-                color: color,
-                backgroundColor: color.withValues(alpha: 0.12),
+    final textoColor = sinProbabilidad ? Paleta.textoSuave : Paleta.grafito;
+    return Semantics(
+      label:
+          '${nombreMedio(p.medio)}, ${formatearPorcentaje(p.confianza)}'
+          '${p.elegido ? ', recomendado' : ''}',
+      excludeSemantics: true,
+      child: Card(
+        key: Key('ranking_${p.medio}'),
+        margin: const EdgeInsets.only(bottom: 8),
+        color: sinProbabilidad ? tema.colorScheme.surfaceContainerLow : null,
+        shape: p.elegido
+            ? RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+                side: BorderSide(color: color, width: 2),
+              )
+            : null,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Icon(iconoMedio(p.medio), size: 20, color: textoColor),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    fit: FlexFit.tight,
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            nombreMedio(p.medio),
+                            overflow: TextOverflow.ellipsis,
+                            style: tema.textTheme.titleMedium?.copyWith(color: textoColor),
+                          ),
+                        ),
+                        if (p.elegido) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Paleta.salvia,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              'Recomendado',
+                              style: tema.textTheme.labelSmall?.copyWith(color: Colors.white),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    formatearPorcentaje(p.confianza),
+                    style: tema.textTheme.titleMedium?.copyWith(
+                      color: textoColor,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: p.confianza,
+                  minHeight: 8,
+                  color: color,
+                  backgroundColor: color.withValues(alpha: sinProbabilidad ? 0.08 : 0.12),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
