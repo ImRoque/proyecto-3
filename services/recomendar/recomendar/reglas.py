@@ -1,4 +1,8 @@
-"""Reglas de negocio que pueden corregir al modelo (docs/api.md, "Reglas de negocio propuestas").
+"""Reglas de negocio del recomendador (docs/api.md, "Reglas de negocio").
+
+Las reglas son parte del modelo, no un paso posterior: RecomendadorConReglas
+(recomendador.py) las usa como entradas del árbol (`apto_<medio>`) y para dejar en 0 % la
+probabilidad de los medios que descartan.
 
 Patrón Strategy: cada regla es una clase con la misma interfaz, `evaluar(envio, medio)`, que
 devuelve si el medio cumple y la explicación; `descarta(envio, medio)` devuelve solo el motivo

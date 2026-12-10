@@ -9,9 +9,11 @@ import unittest
 from pathlib import Path
 
 import joblib
+import numpy as np
 
 from entrenamiento import entrenar as ent
 from entrenamiento import generar_dataset as gen
+from recomendar.recomendador import (FEATURES_INTERNAS, RecomendadorConReglas, aptitud)
 
 
 class EtiquetaIdealTests(unittest.TestCase):
@@ -97,3 +99,50 @@ class EntrenarTests(unittest.TestCase):
         self.assertIn(prediccion[0], ent.CLASES)
         probabilidades = artefacto["modelo"].predict_proba([[1.0, 5.0, 1, 20.0, 15.0, 10.0]])
         self.assertAlmostEqual(float(probabilidades.sum()), 1.0)
+
+    def test_el_joblib_guarda_el_recomendador_con_las_reglas(self):
+        metricas = ent.main(["--csv", str(self.ruta_csv), "--salida", str(self.ruta_modelo)])
+
+        artefacto = joblib.load(self.ruta_modelo)
+        self.assertIsInstance(artefacto["modelo"], RecomendadorConReglas)
+        self.assertEqual(artefacto["features_internas"], FEATURES_INTERNAS)
+        self.assertEqual(artefacto["reglas"], ["R1", "R2", "R3", "R4"])
+        self.assertEqual(artefacto["modelo"].arbol_.n_features_in_, 10)
+        self.assertEqual(metricas["predicciones_no_aptas"], 0)
+
+
+class RecomendadorConReglasTests(unittest.TestCase):
+    """El recomendador entrenado nunca da probabilidad a un medio que una regla descarta."""
+
+    @classmethod
+    def setUpClass(cls):
+        filas = gen.generar(1500, 11)
+        X = np.array([[f[c] for c in ent.FEATURES] for f in filas], dtype=float)
+        y = np.array([f["medio"] for f in filas])
+        cls.modelo = RecomendadorConReglas(random_state=0).fit(X, y)
+        # Envíos nuevos, de otra semilla, sin etiqueta.
+        cls.X = np.array([[f[c] for c in ent.FEATURES] for f in gen.generar(3000, 99)],
+                         dtype=float)
+
+    def test_medios_no_aptos_tienen_probabilidad_cero(self):
+        probabilidades = self.modelo.predict_proba(self.X)
+        aptos = aptitud(self.X, medios=[str(c) for c in self.modelo.classes_])
+        self.assertTrue(np.all(probabilidades[aptos == 0] == 0))
+
+    def test_cada_fila_con_algun_medio_apto_suma_uno(self):
+        probabilidades = self.modelo.predict_proba(self.X)
+        con_aptos = aptitud(self.X).sum(axis=1) > 0
+        np.testing.assert_allclose(probabilidades[con_aptos].sum(axis=1), 1.0)
+
+    def test_predict_nunca_elige_un_medio_no_apto(self):
+        self.assertEqual(ent.contar_no_aptas(self.X, self.modelo.predict(self.X)), 0)
+
+    def test_sin_medio_apto_da_probabilidades_en_cero(self):
+        # 2000 kg: ningún medio lo lleva (la camioneta llega a 1000 kg).
+        fila = [[2000.0, 5.0, 0, 100.0, 80.0, 60.0]]
+        self.assertEqual(float(self.modelo.predict_proba(fila).sum()), 0.0)
+        self.assertEqual(self.modelo.predict(fila)[0], "")
+
+    def test_el_arbol_usa_las_columnas_de_las_reglas(self):
+        importancias = dict(zip(FEATURES_INTERNAS, self.modelo.arbol_.feature_importances_))
+        self.assertGreater(sum(v for k, v in importancias.items() if k.startswith("apto_")), 0)

@@ -18,88 +18,69 @@ Django 5 (proyecto `config`, app `recomendar`). Expone las rutas de `docs/api.md
 
 ```
 GET  /api/recomendar/health/  ->  200  {"servicio": "recomendar", "ok": true}
-POST /api/recomendar/         ->  200  recomendación (ver "Recomendación con reglas")
+POST /api/recomendar/         ->  200  recomendación (ver "Recomendación con reglas integradas")
 ```
 
-## Recomendación con reglas
+## Recomendación con reglas integradas
+
+Las reglas de negocio R1 a R4 **son parte del recomendador**: no se aplican después de sus
+porcentajes, sino que el propio recomendador las usa para calcularlos. Un medio que no cumple
+alguna regla sale con 0 %, así que el recomendador nunca propone un medio inválido.
 
 | Archivo | Qué hace |
 |---|---|
-| `recomendar/modelo.py` | Carga `modelos/recomendador.joblib` **una vez** al iniciar el servicio (`RecomendarConfig.ready`). Las peticiones usan el modelo ya cargado; nunca entrenan ni vuelven a leer el archivo. |
+| `recomendar/recomendador.py` | `RecomendadorConReglas`, un estimador de scikit-learn con el árbol de decisión y las reglas juntos. El árbol recibe los 6 datos del paquete **más** 4 columnas `apto_<medio>` calculadas con las reglas, y `predict_proba` deja en 0 los medios no aptos y reparte el 100 % entre los aptos. Se guarda completo en el `.joblib`. |
+| `recomendar/reglas.py` | Reglas R1 a R4 de `docs/api.md`, una clase por regla con la misma interfaz (Strategy). Las usa el recomendador y, para explicar la respuesta, `recomendacion.py`. |
+| `recomendar/modelo.py` | Carga `modelos/recomendador.joblib` **una vez** al iniciar el servicio (`RecomendarConfig.ready`). Rechaza un `.joblib` viejo que solo traiga el árbol sin las reglas. |
 | `recomendar/validacion.py` | Valida la solicitud y la convierte en un `Envio`. |
-| `recomendar/reglas.py` | Reglas R1 a R4 de `docs/api.md`, una clase por regla con la misma interfaz (Strategy). |
-| `recomendar/recomendacion.py` | Toma las probabilidades del modelo, aplica las reglas y arma la respuesta del contrato. |
-| `recomendar/views.py` | `POST /api/recomendar/`: valida, pide probabilidades al modelo y devuelve la decisión. |
+| `recomendar/recomendacion.py` | No decide nada: con las probabilidades que dio el recomendador arma `ranking`, `motivo`, `alternativas` y `pasos`. |
+| `recomendar/views.py` | `POST /api/recomendar/`: valida, pide la predicción al modelo y devuelve la respuesta. |
 
-Cómo se decide:
+Cómo se calcula:
 
-1. El modelo da una probabilidad por medio. `medio_modelo` es el de mayor probabilidad y
-   `confianza` es esa probabilidad.
-2. Para cada medio se aplican las reglas en orden (R1 peso, R2 distancia, R3 tamaño,
-   R4 urgencia). La primera que lo descarta da el motivo.
-3. Si `medio_modelo` pasa todas las reglas, es el `medio_final` y `corregido_por_reglas` es
-   `false`. Si no, el final es el medio apto con mayor probabilidad y `corregido_por_reglas`
-   es `true`. El `motivo` nombra la regla que corrigió.
-4. `alternativas` son los demás medios aptos, ordenados por probabilidad.
+1. Para cada medio, las reglas dicen si es apto (columnas `apto_camioneta`,
+   `apto_motocicleta`, `apto_bicicleta`, `apto_dron`).
+2. El árbol, entrenado con esas columnas, da una probabilidad por medio.
+3. Los medios no aptos quedan en 0 % y el resto se reparte hasta sumar 100 %. Si el árbol no
+   le diera probabilidad a ningún medio apto, se reparte en partes iguales entre los aptos.
+4. `medio_final` es el de mayor probabilidad. `alternativas` son los demás aptos.
+5. `medio_modelo` (igual a `medio_final`) y `corregido_por_reglas` (siempre `false`) se
+   mantienen solo por compatibilidad con Flutter, `pedidos` y el asistente: ya no existe una
+   corrección después del modelo.
 
 | Caso | Respuesta |
 |---|---|
 | Faltan datos o son inválidos | `400 datos_invalidos` |
 | Ningún medio cumple las reglas | `400 sin_medio_apto` |
-| No hay modelo cargado (falta el `.joblib`, está dañado o falla al predecir) | `503 modelo_no_disponible` |
+| No hay modelo cargado (falta el `.joblib`, está dañado, es un `.joblib` viejo sin reglas o falla al predecir) | `503 modelo_no_disponible` |
 | El servicio está caído | `503 servicio_no_disponible` (lo responde el gateway) |
 
 Si no existe el `.joblib`, el servicio arranca igual: la ruta de salud responde `200` y la
 recomendación responde `503 modelo_no_disponible`.
 
-### Evidencia: corrección real por el gateway
+### Evidencia por el gateway
 
-Ejecutado el 2026-11-23 con `docker compose up -d --build` y el modelo de este README
-(accuracy 0.9617), llamando al gateway en `http://localhost:8080`.
+Ejecutado el 2026-12-10 con `bash scripts/sistema.sh up recomendar gateway` (el modelo se
+entrena al construir la imagen) y `POST http://localhost:8080/api/recomendar/`.
 
-**Entrada:** paquete de 1 kg, 4 km, urgente, de 42 × 18 × 12 cm.
+**1 kg, 4 km, urgente, 42 × 18 × 12 cm.** Antes el árbol daba 74.8 % al dron y una regla lo
+corregía después. Ahora el dron sale en 0 % desde el recomendador:
 
-```bash
-curl -s -X POST http://localhost:8080/api/recomendar/ -H "Content-Type: application/json" -d '{"peso_kg": 1.0, "distancia_km": 4.0, "urgente": true, "dimensiones_cm": {"largo": 42, "ancho": 18, "alto": 12}}'
-```
+| Posición | Medio | Probabilidad | Reglas |
+|---|---|---|---|
+| 1 | motocicleta | 96.34 % | apto (elegido) |
+| 2 | camioneta | 3.66 % | apto |
+| 3 | bicicleta | 0 % | no cumple R4. Urgencia |
+| 4 | dron | 0 % | no cumple R3. Tamaño del paquete |
 
-**Predicción del modelo** (probabilidades de `predict_proba`, leídas dentro del contenedor):
+`motivo`: «Motocicleta tiene la mayor probabilidad (96.3 %); el recomendador calcula los
+porcentajes con las reglas de negocio incluidas. Quedaron en 0 % por no cumplir las reglas:
+bicicleta (R4. Urgencia), dron (R3. Tamaño del paquete).»
 
-| Medio | Probabilidad |
-|---|---|
-| dron | 0.748 |
-| motocicleta | 0.1863 |
-| bicicleta | 0.0549 |
-| camioneta | 0.0108 |
+**5 kg, 4 km, urgente, 30 × 20 × 15 cm:** motocicleta 100 %, camioneta 0 % (apta), bicicleta
+0 % (R4) y dron 0 % (R1).
 
-**Reglas aplicadas:**
-
-- Dron: lo descarta **R3. Tamaño del paquete**, porque el lado más largo (42 cm) supera los
-  40 cm.
-- Motocicleta: pasa las cuatro reglas.
-- Bicicleta: la descarta **R4. Urgencia**, porque es urgente y va a más de 3 km.
-- Camioneta: pasa las cuatro reglas.
-
-**Salida final** (`HTTP/1.1 200 OK`, `Content-Type: application/json; charset=utf-8`):
-
-```json
-{"medio_modelo": "dron", "confianza": 0.748, "medio_final": "motocicleta", "corregido_por_reglas": true, "motivo": "El dron no lleva paquetes con un lado de más de 40 cm (el lado más largo mide 42 cm) [R3. Tamaño del paquete]; se eligió motocicleta, el siguiente medio apto según el modelo.", "alternativas": [{"medio": "camioneta", "confianza": 0.0108}]}
-```
-
-El modelo se equivoca porque en el dataset los paquetes ligeros casi siempre son pequeños:
-casi no vio paquetes de 1 kg con 42 cm de lado. La regla R3 lo corrige.
-
-El mismo envío con 25 cm de largo no se corrige:
-
-```json
-{"medio_modelo": "dron", "confianza": 0.8293, "medio_final": "dron", "corregido_por_reglas": false, "motivo": "El modelo propuso dron y cumple todas las reglas de negocio.", "alternativas": [{"medio": "motocicleta", "confianza": 0.115}, {"medio": "camioneta", "confianza": 0.0173}]}
-```
-
-Y con `"peso_kg": -1` responde `HTTP/1.1 400 Bad Request`:
-
-```json
-{"error": "datos_invalidos", "detalle": "peso_kg debe ser mayor que 0"}
-```
+**2000 kg:** `400 sin_medio_apto`, con el motivo de cada medio.
 
 ## Modelo del recomendador (IA 1)
 
@@ -166,19 +147,23 @@ python -m entrenamiento.entrenar
 ```
 
 `entrenar.py` separa 80 % para entrenamiento y 20 % para prueba (estratificado, semilla 42),
-entrena un `DecisionTreeClassifier` (`max_depth=8`, `min_samples_leaf=5`) e imprime accuracy,
-matriz de confusión y reporte por clase.
+entrena un `RecomendadorConReglas` (árbol de decisión con `max_depth=8` y
+`min_samples_leaf=5` sobre las 6 columnas del paquete más las 4 `apto_<medio>` de las reglas)
+e imprime accuracy, cuántas predicciones de prueba eligieron un medio no apto (debe ser 0),
+la importancia de cada entrada en el árbol, la matriz de confusión y el reporte por clase.
 
-El `.joblib` guarda un diccionario con `modelo`, `features` (orden de las columnas),
-`clases`, `sklearn_version` y `accuracy_prueba`. Para cargarlo hace falta la misma versión
+El `.joblib` guarda un diccionario con `modelo` (el `RecomendadorConReglas` completo, con
+las reglas), `features` (las 6 entradas, en orden), `features_internas` (las 10 que ve el
+árbol), `reglas` (`R1` a `R4`), `clases`, `sklearn_version` y `accuracy_prueba`. Para cargarlo hace falta la misma versión
 de scikit-learn que está en `requirements.txt`.
 
 ### Métrica
 
 Resultado real de `python -m entrenamiento.entrenar` con el dataset de este repositorio
-(Python 3.12.10, scikit-learn 1.9.1), sobre 600 filas de prueba:
+(Python 3.12.16, scikit-learn 1.9.1), sobre 600 filas de prueba:
 
-**Accuracy: 0.9633**
+**Accuracy: 0.9700** (antes, con el árbol sin las reglas: 0.9633). **Predicciones no aptas: 0
+de 600.**
 
 Matriz de confusión (filas = real, columnas = predicho):
 
@@ -186,21 +171,26 @@ Matriz de confusión (filas = real, columnas = predicho):
 |---|---|---|---|---|
 | **camioneta** | 228 | 12 | 0 | 1 |
 | **motocicleta** | 0 | 231 | 2 | 1 |
-| **bicicleta** | 0 | 2 | 66 | 0 |
-| **dron** | 0 | 1 | 3 | 53 |
+| **bicicleta** | 0 | 0 | 68 | 0 |
+| **dron** | 0 | 0 | 2 | 55 |
 
 | Clase | Precisión | Recall | F1 |
 |---|---|---|---|
 | camioneta | 1.000 | 0.946 | 0.972 |
-| motocicleta | 0.939 | 0.987 | 0.963 |
-| bicicleta | 0.930 | 0.971 | 0.950 |
-| dron | 0.964 | 0.930 | 0.946 |
+| motocicleta | 0.951 | 0.987 | 0.969 |
+| bicicleta | 0.944 | 1.000 | 0.971 |
+| dron | 0.965 | 0.965 | 0.965 |
 
-El error más común es confundir camioneta con motocicleta (12 casos). Parte de los errores
-viene del 5 % de ruido que se metió a propósito en las etiquetas. Como el dataset es
-sintético, esta métrica mide qué tan bien el modelo aprende las reglas de generación, no su
-desempeño con envíos reales. Las reglas de negocio se aplicarán después sobre la salida del
-modelo.
+Importancia de cada entrada en el árbol: `apto_motocicleta` 0.522, `apto_bicicleta` 0.246,
+`apto_dron` 0.116, `peso_kg` 0.061, `distancia_km` 0.026, `urgente` 0.018 y las medidas
+0.004 cada una. Es decir, el árbol se apoya sobre todo en las columnas que vienen de las
+reglas.
+
+El error más común sigue siendo confundir camioneta con motocicleta (12 casos): las dos son
+aptas y la diferencia es de preferencia, no de reglas. Parte de los errores viene del 5 % de
+ruido que se metió a propósito en las etiquetas. Como el dataset es sintético, esta métrica
+mide qué tan bien el modelo aprende la forma de elegir de los datos, no su desempeño con
+envíos reales.
 
 ### Archivo del modelo
 

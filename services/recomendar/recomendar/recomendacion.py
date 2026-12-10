@@ -1,14 +1,16 @@
-"""Decide el medio final a partir de las probabilidades del modelo y las reglas de negocio.
+"""Arma la respuesta de la recomendación a partir de lo que calculó el recomendador.
 
-docs/api.md, "Cómo se decide el medio_final":
-1. Si el medio del modelo cumple todas las reglas, es el final (corregido_por_reglas false).
-2. Si no, el final es el medio apto con mayor probabilidad del modelo (corregido true).
-3. Si ningún medio es apto, error 400 sin_medio_apto.
+La decisión NO se toma aquí: el RecomendadorConReglas (recomendador.py) ya calculó los
+porcentajes con las reglas de negocio incluidas, así que los medios que una regla descarta
+llegan con probabilidad 0. Este módulo solo:
 
-Además de la decisión, la respuesta trae:
-- `ranking`: los cuatro medios en el orden del modelo, con su probabilidad, si quedaron aptos
-  y, si no, qué regla los descartó y por qué;
-- `pasos`: la explicación, paso por paso, de cómo se llegó al medio final.
+- ordena los medios por probabilidad y elige el primero;
+- explica, con las mismas reglas, por qué cada medio quedó apto o en 0 % (`ranking`);
+- describe el cálculo paso a paso (`pasos`).
+
+`medio_modelo` y `corregido_por_reglas` se mantienen por compatibilidad con los clientes:
+como las reglas son parte del modelo, ya no hay corrección posterior, así que `medio_modelo`
+es siempre igual a `medio_final` y `corregido_por_reglas` es siempre `false`.
 """
 from .errores import ErrorApi
 from .reglas import MEDIOS, REGLAS, evaluar_todas
@@ -35,7 +37,7 @@ def _armar_ranking(envio, probabilidades, reglas):
     ranking = []
     for posicion, medio in enumerate(ordenados, 1):
         evaluaciones = evaluar_todas(envio, medio, reglas)
-        # Gana la primera regla que lo descarta, en el orden de REGLAS.
+        # La regla que se muestra es la primera que lo descarta, en el orden de REGLAS.
         primera = next((e for e in evaluaciones if not e["cumple"]), None)
         ranking.append({
             "posicion": posicion,
@@ -53,8 +55,16 @@ def _armar_ranking(envio, probabilidades, reglas):
     return ranking
 
 
-def _armar_pasos(envio, ranking, medio_final, corregido, descripcion_modelo, reglas):
-    medio_modelo = ranking[0]["medio"]
+def _lista_descartados(ranking):
+    return ", ".join(
+        f"{item['medio']} ({item['descartado_por']['codigo']}. "
+        f"{item['descartado_por']['nombre']})"
+        for item in ranking if not item["apto"]
+    )
+
+
+def _armar_pasos(envio, ranking, medio_final, reparto_uniforme, descripcion_modelo, reglas):
+    codigos = ", ".join(f"{r.codigo} ({r.nombre})" for r in reglas)
     pasos = [
         {
             "titulo": "Datos del paquete",
@@ -67,21 +77,22 @@ def _armar_pasos(envio, ranking, medio_final, corregido, descripcion_modelo, reg
             ),
         },
         {
-            "titulo": "Predicción del modelo",
-            "tipo": "modelo",
-            "detalle": (
-                f"El {descripcion_modelo} calculó la probabilidad de cada medio: "
-                + ", ".join(f"{p['medio']} {_porcentaje(p['confianza'])}" for p in ranking)
-                + f". Su primera opción es {medio_modelo}."
-            ),
-        },
-        {
             "titulo": "Reglas de negocio",
             "tipo": "reglas",
             "detalle": (
-                "Cada medio se revisa, en el orden del modelo, contra las reglas "
-                + ", ".join(f"{r.codigo} ({r.nombre})" for r in reglas)
-                + ". Un medio queda descartado con la primera regla que no cumple."
+                f"Las reglas {codigos} son parte del recomendador: para cada medio calcula si "
+                "es apto y le pasa ese resultado al modelo junto con los datos del paquete. "
+                "Un medio que no cumple alguna regla recibe 0 %."
+            ),
+        },
+        {
+            "titulo": "Probabilidades del recomendador",
+            "tipo": "modelo",
+            "detalle": (
+                f"El {descripcion_modelo} calculó la probabilidad de cada medio con las reglas "
+                "incluidas: "
+                + ", ".join(f"{p['medio']} {_porcentaje(p['confianza'])}" for p in ranking)
+                + "."
             ),
         },
     ]
@@ -90,7 +101,8 @@ def _armar_pasos(envio, ranking, medio_final, corregido, descripcion_modelo, reg
             detalle = f"Cumple las {len(item['reglas'])} reglas: es apto."
         else:
             regla = item["descartado_por"]
-            detalle = f"Descartado por {regla['codigo']} ({regla['nombre']}): {regla['motivo']}."
+            detalle = (f"No cumple {regla['codigo']} ({regla['nombre']}): {regla['motivo']}. "
+                       "Por eso su probabilidad es 0 %.")
         pasos.append({
             "titulo": f"{item['posicion']}. {item['medio'].capitalize()} "
                       f"({_porcentaje(item['confianza'])})",
@@ -100,11 +112,10 @@ def _armar_pasos(envio, ranking, medio_final, corregido, descripcion_modelo, reg
             "detalle": detalle,
         })
 
-    if corregido:
-        decision = (f"El modelo propuso {medio_modelo}, pero las reglas lo descartaron. Se eligió "
-                    f"{medio_final}, el medio apto con mayor probabilidad.")
-    else:
-        decision = f"El modelo propuso {medio_modelo} y cumple todas las reglas: es el elegido."
+    decision = f"Se elige {medio_final}, el medio con mayor probabilidad."
+    if reparto_uniforme:
+        decision += (" El modelo no le dio probabilidad a ningún medio apto, así que se "
+                     "repartió en partes iguales entre los aptos.")
     pasos.append({"titulo": "Decisión final", "tipo": "decision", "detalle": decision})
 
     for numero, paso in enumerate(pasos, 1):
@@ -112,10 +123,9 @@ def _armar_pasos(envio, ranking, medio_final, corregido, descripcion_modelo, reg
     return pasos
 
 
-def recomendar(envio, probabilidades, reglas=REGLAS, descripcion_modelo="modelo"):
-    """Arma la respuesta del contrato. `probabilidades` es {medio: probabilidad}."""
-    ranking = _armar_ranking(envio, probabilidades, reglas)
-    medio_modelo = ranking[0]["medio"]
+def recomendar(envio, prediccion, reglas=REGLAS, descripcion_modelo="recomendador"):
+    """Arma la respuesta del contrato a partir de la Prediccion del recomendador."""
+    ranking = _armar_ranking(envio, prediccion.probabilidades, reglas)
     aptos = [item for item in ranking if item["apto"]]
 
     if not aptos:
@@ -125,27 +135,34 @@ def recomendar(envio, probabilidades, reglas=REGLAS, descripcion_modelo="modelo"
             + "; ".join(item["descartado_por"]["motivo"] for item in ranking),
             400,
         )
+    # Las reglas viven dentro del modelo: un medio no apto con probabilidad mayor que 0
+    # significaría que el modelo cargado no las está aplicando.
+    if any(item["confianza"] > 0 for item in ranking if not item["apto"]):
+        raise RuntimeError("El modelo dio probabilidad a un medio que no cumple las reglas")
 
-    medio_final = aptos[0]["medio"]
-    aptos[0]["elegido"] = True
-    corregido = medio_final != medio_modelo
-    if corregido:
-        regla = ranking[0]["descartado_por"]
-        motivo = (f"{regla['motivo']} [{regla['codigo']}. {regla['nombre']}]; "
-                  f"se eligió {medio_final}, el siguiente medio apto según el modelo.")
-    else:
-        motivo = f"El modelo propuso {medio_modelo} y cumple todas las reglas de negocio."
+    elegido = ranking[0]
+    elegido["elegido"] = True
+    medio_final = elegido["medio"]
+
+    motivo = (f"{medio_final.capitalize()} tiene la mayor probabilidad "
+              f"({_porcentaje(elegido['confianza'])}); el recomendador calcula los porcentajes "
+              "con las reglas de negocio incluidas.")
+    descartados = _lista_descartados(ranking)
+    if descartados:
+        motivo += f" Quedaron en 0 % por no cumplir las reglas: {descartados}."
 
     return {
-        "medio_modelo": medio_modelo,
-        "confianza": ranking[0]["confianza"],
+        # Se mantienen por compatibilidad: ya no hay una corrección posterior al modelo.
+        "medio_modelo": medio_final,
+        "confianza": elegido["confianza"],
         "medio_final": medio_final,
-        "confianza_final": aptos[0]["confianza"],
-        "corregido_por_reglas": corregido,
+        "confianza_final": elegido["confianza"],
+        "corregido_por_reglas": False,
         "motivo": motivo,
         "alternativas": [
             {"medio": item["medio"], "confianza": item["confianza"]} for item in aptos[1:]
         ],
         "ranking": ranking,
-        "pasos": _armar_pasos(envio, ranking, medio_final, corregido, descripcion_modelo, reglas),
+        "pasos": _armar_pasos(envio, ranking, medio_final, prediccion.reparto_uniforme,
+                              descripcion_modelo, reglas),
     }

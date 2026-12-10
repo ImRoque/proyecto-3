@@ -1,14 +1,15 @@
 """Vistas de recomendar (docs/api.md, sección "Recomendar").
 
 Las vistas solo leen la petición y arman la respuesta. El modelo ya está cargado desde el
-inicio del servicio (modelo.py) y la decisión final la toman las reglas (reglas.py).
+inicio del servicio (modelo.py) y calcula los porcentajes con las reglas de negocio
+incluidas (recomendador.py); recomendacion.py solo arma la respuesta.
 """
 import logging
 
 from . import modelo
 from .errores import ErrorApi, modelo_no_disponible, respuesta_error, respuesta_json
 from .errores import ruta_no_encontrada
-from .recomendacion import recomendar as decidir
+from .recomendacion import recomendar as armar_respuesta
 from .validacion import leer_json, validar_envio
 
 SERVICIO = "recomendar"
@@ -51,11 +52,14 @@ def recomendar(request):
     recomendador = modelo.obtener()
     if recomendador is None:
         raise modelo_no_disponible(modelo.error_carga())
+    descripcion = getattr(recomendador, "descripcion", "recomendador")
     try:
-        probabilidades = recomendador.probabilidades(envio)
+        # El recomendador ya aplica las reglas al calcular los porcentajes.
+        prediccion = recomendador.prediccion(envio)
+        respuesta = armar_respuesta(envio, prediccion, descripcion_modelo=descripcion)
+    except ErrorApi:
+        raise
     except Exception:
         logger.exception("Falló la predicción del modelo")
         raise modelo_no_disponible("El modelo no pudo procesar la solicitud")
-
-    descripcion = getattr(recomendador, "descripcion", "modelo")
-    return respuesta_json(decidir(envio, probabilidades, descripcion_modelo=descripcion))
+    return respuesta_json(respuesta)
