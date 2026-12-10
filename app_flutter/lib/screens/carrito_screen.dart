@@ -9,6 +9,7 @@ import '../utils/formato.dart';
 import '../widgets/encabezado_movil.dart';
 import '../widgets/logo_velox.dart';
 import '../widgets/pagina_web.dart';
+import '../tema.dart';
 import 'catalogo_screen.dart' show ImagenProducto;
 import 'recomendacion_screen.dart';
 
@@ -213,11 +214,19 @@ class _CarritoScreenState extends State<CarritoScreen> {
       ),
       if (!_datosCompletos)
         Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Text(
-            'Elige tu ubicación y escribe tu calle y número para continuar.',
-            textAlign: TextAlign.center,
-            style: tema.textTheme.bodySmall,
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.info_outline, size: 16, color: Paleta.textoSuave),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Elige tu ubicación y escribe tu calle y número para continuar.',
+                  style: tema.textTheme.bodySmall?.copyWith(color: Paleta.textoSuave),
+                ),
+              ),
+            ],
           ),
         ),
     ];

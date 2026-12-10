@@ -161,7 +161,8 @@ class FiltrosProductos {
   }
 
   /// Quita los filtros del panel; conserva búsqueda, categoría y orden.
-  FiltrosProductos sinFiltrosDelPanel() => FiltrosProductos(q: q, categoria: categoria, orden: orden);
+  FiltrosProductos sinFiltrosDelPanel() =>
+      FiltrosProductos(q: q, categoria: categoria, orden: orden);
 
   /// Parámetros de consulta; solo los que tienen valor.
   Map<String, String> aParametros() {

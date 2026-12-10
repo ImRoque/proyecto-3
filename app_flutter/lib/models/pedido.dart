@@ -215,6 +215,7 @@ class Pedido {
   final DateTime fechaLimite;
   final String medio;
   final String tipoServicio;
+
   /// Costo del envío.
   final double costo;
   final String moneda;
