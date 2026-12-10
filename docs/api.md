@@ -589,6 +589,8 @@ Mismos datos mínimos que la consulta por folio, más el estado anterior.
 
 > **Estado de esta sección:** Propuesto (Int. 3). El modelo se entrena con un script aparte
 > y el servicio solo carga el artefacto `.joblib`; nunca entrena dentro de una petición.
+> Las reglas de negocio son parte del recomendador: los porcentajes que devuelve ya las
+> consideran (ver [Reglas de negocio](#reglas-de-negocio-propuestas)).
 
 ### Obtener recomendación
 
@@ -625,29 +627,32 @@ Reglas de validación:
 
 ```json
 {
-  "medio_modelo": "dron",
-  "confianza": 0.62,
+  "medio_modelo": "motocicleta",
+  "confianza": 0.6579,
   "medio_final": "motocicleta",
-  "corregido_por_reglas": true,
-  "motivo": "El dron no lleva más de 2 kg; se eligió el siguiente medio apto según el modelo.",
+  "confianza_final": 0.6579,
+  "corregido_por_reglas": false,
+  "motivo": "Motocicleta tiene la mayor probabilidad (65.8 %); el recomendador calcula los porcentajes con las reglas de negocio incluidas. Quedaron en 0 % por no cumplir las reglas: dron (R1. Peso máximo).",
   "alternativas": [
-    {"medio": "bicicleta", "confianza": 0.08},
-    {"medio": "camioneta", "confianza": 0.05}
-  ]
+    {"medio": "bicicleta", "confianza": 0.2105},
+    {"medio": "camioneta", "confianza": 0.1316}
+  ],
+  "ranking": ["…"],
+  "pasos": ["…"]
 }
 ```
 
 | Campo | Descripción |
 |---|---|
-| `medio_modelo` | Clase que propuso el modelo (la de mayor probabilidad). |
-| `confianza` | Probabilidad que el modelo asignó a `medio_modelo`, de 0 a 1. |
-| `medio_final` | Medio recomendado después de aplicar las reglas de negocio. |
-| `corregido_por_reglas` | `true` si una regla descartó a `medio_modelo` y `medio_final` es distinto. |
-| `motivo` | Texto corto que explica la decisión. Si hubo corrección, nombra la regla. |
-| `alternativas` | Otros medios que cumplen las reglas, sin `medio_final`, ordenados por la probabilidad del modelo (`confianza`). Puede ser una lista vacía. |
-| `confianza_final` | Probabilidad que el modelo asignó a `medio_final`. |
-| `ranking` | Los cuatro medios en el orden del modelo. Cada uno trae `posicion`, `medio`, `confianza`, `apto`, `elegido`, `descartado_por` (`{"codigo", "nombre", "motivo"}` de la primera regla que lo descartó, o `null`) y `reglas` (resultado de R1 a R4: `{"codigo", "nombre", "cumple", "detalle"}`). |
-| `pasos` | Explicación paso a paso: `{"numero", "titulo", "tipo", "detalle"}` con `tipo` `entrada` (datos del paquete), `modelo` (probabilidades), `reglas`, `evaluacion` (uno por medio, con `medio` y `apto`) y `decision`. |
+| `medio_final` | Medio recomendado: el de mayor probabilidad. Siempre cumple las reglas. |
+| `confianza` | Probabilidad del recomendador para `medio_final`, de 0 a 1, ya con las reglas incluidas. |
+| `confianza_final` | Igual que `confianza`. |
+| `motivo` | Texto corto que explica la decisión y nombra las reglas que dejaron medios en 0 %. |
+| `alternativas` | Los demás medios que cumplen las reglas, ordenados por probabilidad. Puede ser una lista vacía. |
+| `ranking` | Los cuatro medios por probabilidad. Cada uno trae `posicion`, `medio`, `confianza`, `apto`, `elegido`, `descartado_por` (`{"codigo", "nombre", "motivo"}` de la primera regla que lo descarta, o `null`) y `reglas` (resultado de R1 a R4: `{"codigo", "nombre", "cumple", "detalle"}`). Un medio no apto tiene `confianza` 0. Un medio apto también puede valer 0 si el modelo no lo considera. |
+| `pasos` | Explicación paso a paso: `{"numero", "titulo", "tipo", "detalle"}` con `tipo` `entrada` (datos del paquete), `reglas`, `modelo` (probabilidades con las reglas incluidas), `evaluacion` (uno por medio, con `medio` y `apto`) y `decision`. |
+| `medio_modelo` | **Se mantiene por compatibilidad.** Siempre igual a `medio_final`: las reglas son parte del modelo, ya no lo corrigen después. |
+| `corregido_por_reglas` | **Se mantiene por compatibilidad.** Siempre `false`, por la misma razón. |
 
 Los valores de `medio_modelo`, `medio_final` y `alternativas[].medio` son las claves del
 catálogo: `camioneta`, `motocicleta`, `bicicleta` o `dron`.
@@ -668,8 +673,15 @@ servicio `asistente` (intención `recomendar`).
 
 **Estado:** Propuesto.
 
-Las reglas tienen la última palabra sobre el modelo. Se evalúan en el servidor de
-`recomendar` y descartan medios que no pueden hacer el envío.
+Las reglas son **parte del recomendador**, no un paso posterior a sus porcentajes. El
+recomendador (`RecomendadorConReglas`, `services/recomendar/recomendar/recomendador.py`) las
+usa de dos formas al calcular la probabilidad de cada medio:
+
+1. **Como entradas del modelo.** Además de los datos del paquete, el árbol de decisión recibe
+   por cada medio una columna `apto_<medio>` (1 si cumple todas las reglas, 0 si alguna lo
+   descarta). Se entrena con ellas.
+2. **Como restricción de las probabilidades.** Un medio que no cumple alguna regla recibe 0 % y
+   el 100 % se reparte entre los medios aptos.
 
 | Regla | Enunciado |
 |---|---|
@@ -680,10 +692,9 @@ Las reglas tienen la última palabra sobre el modelo. Se evalúan en el servidor
 
 Cómo se decide el `medio_final`:
 
-1. Si `medio_modelo` cumple todas las reglas, es el `medio_final` y
-   `corregido_por_reglas` es `false`.
-2. Si no las cumple, el `medio_final` es el medio apto con mayor probabilidad del modelo y
-   `corregido_por_reglas` es `true`.
+1. Es el medio con mayor probabilidad del recomendador, que por construcción siempre es apto.
+2. Si el modelo no le diera probabilidad a ningún medio apto, se reparte en partes iguales
+   entre los aptos (y `pasos` lo dice).
 3. Si ningún medio es apto, responde `400 sin_medio_apto`.
 
 Los límites de R1 y R2 deben coincidir con `peso_max_kg` y `distancia_max_km` del catálogo.

@@ -4,6 +4,11 @@ Se ejecuta aparte, nunca dentro de una petición HTTP. Uso, desde services/recom
 
     python -m entrenamiento.entrenar
 
+Lo que se entrena y se guarda es un RecomendadorConReglas (recomendar/recomendador.py): un
+árbol de decisión que recibe los datos del paquete MÁS el resultado de las reglas R1 a R4 por
+medio (apto_<medio>), y que deja en 0 % la probabilidad de los medios que una regla descarta.
+Las reglas viajan dentro del .joblib junto con el árbol.
+
 El archivo .joblib guarda un diccionario con el modelo y los datos que necesita quien lo
 cargue: el orden de las features, las clases y la versión de scikit-learn usada.
 """
@@ -17,13 +22,14 @@ import numpy as np
 import sklearn
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
 from sklearn.model_selection import train_test_split
-from sklearn.tree import DecisionTreeClassifier
+
+from recomendar.recomendador import FEATURES, FEATURES_INTERNAS, RecomendadorConReglas, aptitud
+from recomendar.reglas import REGLAS
 
 RAIZ = Path(__file__).resolve().parent.parent
 RUTA_CSV = RAIZ / "datasets" / "envios.csv"
 RUTA_MODELO = RAIZ / "modelos" / "recomendador.joblib"
 
-FEATURES = ["peso_kg", "distancia_km", "urgente", "largo_cm", "ancho_cm", "alto_cm"]
 ETIQUETA = "medio"
 CLASES = ["camioneta", "motocicleta", "bicicleta", "dron"]
 
@@ -55,14 +61,15 @@ def entrenar(X, y, semilla=SEMILLA, proporcion_prueba=PROPORCION_PRUEBA):
     X_ent, X_prueba, y_ent, y_prueba = train_test_split(
         X, y, test_size=proporcion_prueba, random_state=semilla, stratify=y,
     )
-    modelo = DecisionTreeClassifier(
-        max_depth=8, min_samples_leaf=5, random_state=semilla,
-    )
+    modelo = RecomendadorConReglas(max_depth=8, min_samples_leaf=5, random_state=semilla)
     modelo.fit(X_ent, y_ent)
 
     y_pred = modelo.predict(X_prueba)
     metricas = {
         "accuracy": float(accuracy_score(y_prueba, y_pred)),
+        "predicciones_no_aptas": contar_no_aptas(X_prueba, y_pred),
+        "importancias": dict(zip(FEATURES_INTERNAS,
+                                 (float(v) for v in modelo.arbol_.feature_importances_))),
         "matriz_confusion": confusion_matrix(y_prueba, y_pred, labels=CLASES).tolist(),
         "reporte": classification_report(
             y_prueba, y_pred, labels=CLASES, digits=3, zero_division=0,
@@ -73,6 +80,14 @@ def entrenar(X, y, semilla=SEMILLA, proporcion_prueba=PROPORCION_PRUEBA):
     return modelo, metricas
 
 
+def contar_no_aptas(X, y_pred):
+    """Cuántas predicciones eligieron un medio que alguna regla descarta (debe ser 0)."""
+    aptos = aptitud(X, medios=CLASES)
+    columna = {medio: j for j, medio in enumerate(CLASES)}
+    return int(sum(1 for i, medio in enumerate(y_pred)
+                   if medio not in columna or aptos[i, columna[medio]] == 0))
+
+
 def guardar(modelo, metricas, ruta):
     ruta = Path(ruta)
     ruta.parent.mkdir(parents=True, exist_ok=True)
@@ -80,6 +95,8 @@ def guardar(modelo, metricas, ruta):
         {
             "modelo": modelo,
             "features": FEATURES,
+            "features_internas": FEATURES_INTERNAS,
+            "reglas": [regla.codigo for regla in REGLAS],
             "clases": [str(clase) for clase in modelo.classes_],
             "sklearn_version": sklearn.__version__,
             "accuracy_prueba": metricas["accuracy"],
@@ -93,6 +110,11 @@ def imprimir_metricas(metricas):
     print(f"Filas de entrenamiento: {metricas['n_entrenamiento']}")
     print(f"Filas de prueba:        {metricas['n_prueba']}")
     print(f"Accuracy (prueba):      {metricas['accuracy']:.4f}")
+    print(f"Predicciones no aptas:  {metricas['predicciones_no_aptas']} de {metricas['n_prueba']}")
+    print()
+    print("Importancia de cada entrada en el árbol (las apto_* vienen de las reglas):")
+    for nombre, valor in sorted(metricas["importancias"].items(), key=lambda kv: -kv[1]):
+        print(f"  {nombre:<18} {valor:.3f}")
     print()
     print("Matriz de confusión (filas = real, columnas = predicho):")
     ancho = max(len(c) for c in CLASES) + 2
